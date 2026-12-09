@@ -158,8 +158,8 @@ function PassportEditPage() {
         .maybeSingle();
       if (selErr) throw selErr;
       if (existing) {
-        setPassport(existing as Passport);
-        setStepIndex(firstIncompleteStep(existing as Passport));
+        setPassport(existing as unknown as Passport);
+        setStepIndex(firstIncompleteStep(existing as unknown as Passport));
       } else {
         const { data: upserted, error: upErr } = await supabase
           .from("tenant_passports")
@@ -167,7 +167,7 @@ function PassportEditPage() {
           .select("*")
           .single();
         if (upErr) throw upErr;
-        setPassport(upserted as Passport);
+        setPassport(upserted as unknown as Passport);
       }
       setLoading(false);
     } catch (err: unknown) {
@@ -908,7 +908,7 @@ function IdentityStep({
         description:
           "Landlords can see the document you attached. Verify your ID to prove it is genuinely yours.",
       });
-      onSaved(data as Passport);
+      onSaved(data as unknown as Passport);
     } catch (err: unknown) {
       toast.error("Could not save", {
         description: describeDbError(err),
@@ -1067,7 +1067,7 @@ function IncomeStep({
         .single();
       if (error) throw error;
       toast.success("Income saved");
-      onSaved(data as Passport);
+      onSaved(data as unknown as Passport);
     } catch (err: unknown) {
       toast.error("Could not save", {
         description: describeDbError(err),
@@ -1356,7 +1356,7 @@ function ReferencesStep({
         .select("*")
         .single();
       if (error) throw error;
-      onSaved(data as Passport);
+      onSaved(data as unknown as Passport);
     } catch (err: unknown) {
       toast.error("Could not save", {
         description: describeDbError(err),
@@ -1612,7 +1612,7 @@ function RemoveFileButton({
     try {
       const res = await remove({ data: { kind } });
       toast.success(kind === "identity" ? "ID removed and identity details cleared" : "Document removed");
-      if (res.passport) onRemoved(res.passport as Passport);
+      if (res.passport) onRemoved(res.passport as unknown as Passport);
       setConfirming(false);
     } catch (err: unknown) {
       toast.error("Could not remove", { description: err instanceof Error ? err.message : "Please try again" });
