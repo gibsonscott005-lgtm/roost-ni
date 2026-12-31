@@ -161,12 +161,14 @@
           "type": "object",
           "properties": {
             "status": {
-              "description": "Filter by ticket status.",
+              "description": "Filter by ticket status. \"open\" means not yet closed: reported or in progress.",
               "type": "string",
               "enum": [
                 "open",
+                "reported",
                 "in_progress",
-                "resolved"
+                "resolved",
+                "cancelled"
               ]
             },
             "limit": {
