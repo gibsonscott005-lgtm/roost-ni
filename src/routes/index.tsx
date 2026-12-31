@@ -116,7 +116,7 @@ function HomePage() {
             No middleman.
           </p>
           <div className="brutal-bubble mt-8 inline-block bg-verified px-6 py-4 text-verified-foreground">
-            <p className="font-display text-5xl font-extrabold leading-none sm:text-7xl">No agency tax.</p>
+            <p className="font-display text-5xl font-extrabold leading-none sm:text-7xl">{SHORT_LINES.noAgentCommissionHeadline}</p>
           </div>
 
           <div className="brutal-bubble brutal-bubble-paper mt-12 max-w-2xl bg-paper p-6 text-paper-foreground sm:p-8">

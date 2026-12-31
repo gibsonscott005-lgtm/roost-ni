@@ -11,6 +11,7 @@ export const SHORT_LINES = {
   everyToolIncluded: "Every tool included",
   payByHomes: "Pay by the number of homes you manage",
   noCommission: "No commission on rent",
+  noAgentCommissionHeadline: "No agent commission.",
   tenantsNeverPay: "Never any fees for tenants",
   billingOff: "Billing not switched on yet",
   noCommissionSentence: "No commission on rent, and never any fees for tenants.",
