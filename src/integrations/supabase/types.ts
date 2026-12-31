@@ -1060,11 +1060,8 @@ export type Database = {
           deposit: number
           description: string | null
           enforce_empty_in_full_out: boolean
-          existing_deposit_reference: string | null
           existing_deposit_scheme: string | null
           existing_tenancy_start: string | null
-          existing_tenant_email: string | null
-          existing_tenant_name: string | null
           features: string[]
           furnished: string | null
           garden: string | null
@@ -1099,11 +1096,8 @@ export type Database = {
           deposit: number
           description?: string | null
           enforce_empty_in_full_out?: boolean
-          existing_deposit_reference?: string | null
           existing_deposit_scheme?: string | null
           existing_tenancy_start?: string | null
-          existing_tenant_email?: string | null
-          existing_tenant_name?: string | null
           features?: string[]
           furnished?: string | null
           garden?: string | null
@@ -1137,11 +1131,8 @@ export type Database = {
           deposit?: number
           description?: string | null
           enforce_empty_in_full_out?: boolean
-          existing_deposit_reference?: string | null
           existing_deposit_scheme?: string | null
           existing_tenancy_start?: string | null
-          existing_tenant_email?: string | null
-          existing_tenant_name?: string | null
           features?: string[]
           furnished?: string | null
           garden?: string | null
