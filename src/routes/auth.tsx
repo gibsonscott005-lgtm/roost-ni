@@ -1,10 +1,12 @@
-import { APPROVED_LINE, SHORT_LINES } from "@/lib/plans-copy";
+import { BILLING_NO_CARD, FOUNDING_LINES, SHORT_LINES } from "@/lib/plans-copy";
+import { PASSWORD_GUIDANCE, PASSWORD_MIN_LENGTH, passwordProblem } from "@/lib/password-rules";
+import { TENANTED_NEXT } from "@/lib/site-info";
 import { getEventContext } from "@/lib/utm-session";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { LogoMark } from "@/components/logo";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Mail, Lock, ShieldCheck, Building2, IdCard, Home, ArrowLeft } from "lucide-react";
+import { Mail, Lock, ShieldCheck, Building2, IdCard, Home, ArrowLeft, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { posthog } from "@/integrations/posthog/client";
 import { sendWelcomeEmail } from "@/lib/welcome-email.functions";
@@ -73,6 +75,8 @@ export const Route = createFileRoute("/auth")({
 type Role = "tenant" | "landlord";
 type Mode = "signup" | "login" | "reset";
 const WELCOME_KEY = "roost_welcome_pending";
+/** Length of the confirmation code in the email. The email and this form must agree. */
+const CODE_LENGTH = 8;
 
 const COMMON_EMAIL_DOMAINS = [
   "gmail.com",
@@ -203,7 +207,11 @@ function AuthPage() {
     listingId,
     mode: modeFromSearch,
   } = Route.useSearch();
-  const [role, setRole] = useState<Role>(roleFromSearch ?? "tenant");
+  // Arriving from the "already-tenanted home" route: keep that context through sign-up.
+  const tenantedRoute = nextFromSearch === TENANTED_NEXT;
+  const [role, setRole] = useState<Role>(roleFromSearch ?? (tenantedRoute ? "landlord" : "tenant"));
+  const [fullName, setFullName] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
   const [mode, setMode] = useState<Mode>(modeFromSearch ?? "signup");
   const [email, setEmail] = useState(emailFromSearch ?? "");
 
@@ -245,7 +253,7 @@ function AuthPage() {
 
   const handleVerifyCode = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!awaitingEmail || code.length !== 6 || verifying) return;
+    if (!awaitingEmail || code.length !== CODE_LENGTH || verifying) return;
     setVerifying(true);
     setCodeError(null);
     sessionStorage.setItem(WELCOME_KEY, "1");
@@ -298,7 +306,9 @@ function AuthPage() {
         toast.success("You're in. Your email is confirmed.", {
           description:
             profile?.account_type === "landlord"
-              ? "Next step: add your first property."
+              ? tenantedRoute
+                ? "Next step: add your tenanted home."
+                : "Next step: add your first property."
               : "Next step: fill in your tenant passport.",
         });
       }
@@ -361,6 +371,15 @@ function AuthPage() {
         return;
       }
     }
+    if (mode === "signup") {
+      if (fullName.trim().length < 2) {
+        toast.error("Add your full name", { description: "We use it to greet you and on your tenancy paperwork." });
+        return;
+      }
+      const problem = passwordProblem(password);
+      setPasswordError(problem);
+      if (problem) return;
+    }
     if (submitLockRef.current) return;
     submitLockRef.current = true;
     setSubmitting(true);
@@ -374,6 +393,7 @@ function AuthPage() {
       } else if (mode === "signup") {
         const signupData: Record<string, string> = {
           account_type: role,
+          full_name: fullName.trim().slice(0, 120),
         };
         if (hearAboutUs.trim()) signupData.hear_about_us = hearAboutUs.trim();
         if (utmParams.source) signupData.utm_source = utmParams.source;
@@ -409,6 +429,16 @@ function AuthPage() {
         // onAuthStateChange will handle the role-based redirect
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email: normalizedEmail, password });
+        if (error && /not confirmed/i.test(error.message)) {
+          // Account exists but the email was never confirmed: go back to the code step.
+          setAwaitingEmail(normalizedEmail);
+          setCode("");
+          setCodeError(null);
+          toast.message("Confirm your email first", {
+            description: "Type the code from your confirmation email, or tap Resend email for a new one.",
+          });
+          return;
+        }
         if (error) throw error;
         toast.success("Signed in");
         // onAuthStateChange will handle the role-based redirect
@@ -493,19 +523,47 @@ function AuthPage() {
         ) : null}
         <div className="mb-5 text-center sm:mb-6">
           <p className="inline-block -rotate-2 border-2 border-background bg-verified px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-verified-foreground shadow-raised">
-            // {mode === "signup" ? "Create your account" : mode === "reset" ? "Password reset" : "Welcome back"}
+            // {awaitingEmail ? "Confirm your email" : mode === "signup" ? "Create your account" : mode === "reset" ? "Password reset" : "Sign in"}
           </p>
           <h1 className="mt-5 font-display text-3xl font-extrabold leading-[0.95] tracking-tight sm:text-5xl">
-            {mode === "signup" ? "Join RoostNI" : mode === "reset" ? "Forgot your password?" : "Sign in to RoostNI"}
+            {awaitingEmail
+              ? "One last step"
+              : mode === "signup"
+                ? tenantedRoute
+                  ? "Add your tenanted home"
+                  : "Join RoostNI"
+                : mode === "reset"
+                  ? "Forgot your password?"
+                  : "Sign in to RoostNI"}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            {mode === "signup"
-              ? "Reusable passports for renters. Listings built around NI tenancy rules for landlords."
+            {awaitingEmail
+              ? "Confirm your email address to finish creating your account."
+              : mode === "signup"
+              ? tenantedRoute
+                ? "Create your landlord account first. It takes about a minute."
+                : "Reusable passports for renters. Listings built around NI tenancy rules for landlords."
               : mode === "reset"
                 ? "Enter your email and we'll send you a link to set a new one."
                 : "Continue to your passport or property dashboard."}
           </p>
         </div>
+
+        {tenantedRoute && mode === "signup" ? (
+          <div className="mb-4 rounded-sm border border-verified/25 bg-verified-soft/50 p-4 text-sm">
+            <p className="font-semibold text-foreground">You are adding a home that already has a tenant.</p>
+            <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted-foreground">
+              <li>It stays private. It is never advertised unless you choose to advertise it later.</li>
+              <li>{FOUNDING_LINES.who}</li>
+              <li>{FOUNDING_LINES.price} {FOUNDING_LINES.freeMonth}</li>
+              <li className="font-medium text-foreground">{BILLING_NO_CARD}</li>
+              <li>What happens next: confirm your email with the code we send you, then add your home on one short page.</li>
+            </ul>
+            <Link to="/tenanted" className="mt-2 inline-block text-xs font-medium text-verified underline-offset-2 hover:underline">
+              See what you will need
+            </Link>
+          </div>
+        ) : null}
 
         <section className="rounded-sm border border-border bg-surface p-4 shadow-floating sm:p-7">
           {mode === "reset" || awaitingEmail ? null : (
@@ -548,7 +606,7 @@ function AuthPage() {
                 <p className="font-display text-lg font-bold">Check your email</p>
                 <p className="mt-1 text-muted-foreground">
                   We've sent a confirmation email to <span className="font-mono font-bold text-foreground">{awaitingEmail}</span>.
-                  Tap the button in it, or type the 6-digit code below.
+                  Tap the button in it, or type the {CODE_LENGTH}-digit code from it below.
                 </p>
                 <p className="mt-2 text-muted-foreground">
                   Not there? Check your spam or promotions folder. It can take a couple of minutes.
@@ -556,21 +614,22 @@ function AuthPage() {
               </div>
               <form onSubmit={handleVerifyCode} className="space-y-3">
                 <label className="block">
-                  <span className="text-sm font-medium text-foreground">6-digit code</span>
+                  <span className="text-sm font-medium text-foreground">{CODE_LENGTH}-digit code from your email</span>
                   <input
                     value={code}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, CODE_LENGTH))}
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    placeholder="123456"
-                    aria-label="6-digit code"
-                    className="mt-1.5 w-full rounded-sm border border-border bg-surface px-3 py-3 text-center font-mono text-2xl tracking-[0.4em] outline-none focus:border-verified"
+                    placeholder="12345678"
+                    maxLength={CODE_LENGTH}
+                    aria-label={`${CODE_LENGTH}-digit code from your email`}
+                    className="mt-1.5 w-full rounded-sm border border-border bg-surface px-3 py-3 text-center font-mono text-2xl tracking-[0.25em] outline-none focus:border-verified"
                   />
                 </label>
                 {codeError ? <p className="text-sm text-destructive">{codeError}</p> : null}
                 <button
                   type="submit"
-                  disabled={code.length !== 6 || verifying}
+                  disabled={code.length !== CODE_LENGTH || verifying}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-foreground px-6 py-3.5 font-display text-sm font-semibold text-[var(--color-primary-foreground)] transition hover:bg-foreground/92 disabled:opacity-50"
                 >
                   {verifying ? "Checking…" : "Confirm my email"}
@@ -621,6 +680,24 @@ function AuthPage() {
             </div>
           ) : (
           <form className="mt-5 space-y-4" onSubmit={handleSubmit}>
+            {mode === "signup" ? (
+              <label className="block">
+                <span className="text-sm font-medium text-foreground">Full name</span>
+                <div className="relative mt-1.5">
+                  <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                  <input
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    type="text"
+                    autoComplete="name"
+                    maxLength={120}
+                    placeholder="Your first and last name"
+                    className={`${inputCx} pl-9`}
+                  />
+                </div>
+              </label>
+            ) : null}
             <label className="block">
               <span className="text-sm font-medium text-foreground">Email address</span>
               <div className="relative mt-1.5">
@@ -681,15 +758,26 @@ function AuthPage() {
                   <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <input
                     required
-                    minLength={6}
+                    {...(mode === "signup" ? { minLength: PASSWORD_MIN_LENGTH } : {})}
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (passwordError) setPasswordError(passwordProblem(e.target.value));
+                    }}
                     type="password"
                     autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                    placeholder="At least 6 characters"
+                    placeholder={mode === "signup" ? "Choose a password" : "Your password"}
+                    aria-describedby={mode === "signup" ? "password-rule" : undefined}
+                    aria-invalid={mode === "signup" && !!passwordError}
                     className={`${inputCx} pl-9`}
                   />
                 </div>
+                {mode === "signup" ? (
+                  <p id="password-rule" className={`mt-1.5 text-xs ${passwordError ? "font-medium text-destructive" : "text-muted-foreground"}`}>
+                    {passwordError ? `${passwordError} ` : ""}
+                    {PASSWORD_GUIDANCE}
+                  </p>
+                ) : null}
                 {mode === "login" ? (
                   <button
                     type="button"
@@ -722,6 +810,15 @@ function AuthPage() {
                     : "Sign in"}
             </button>
 
+            {mode === "signup" ? (
+              <p className="text-center text-xs leading-relaxed text-muted-foreground">
+                By creating an account you agree to the{" "}
+                <Link to="/terms" className="font-medium text-foreground underline underline-offset-2">Terms</Link>{" "}
+                and confirm you have read the{" "}
+                <Link to="/privacy" className="font-medium text-foreground underline underline-offset-2">Privacy notice</Link>.
+              </p>
+            ) : null}
+
             {mode === "reset" ? (
               <button
                 type="button"
@@ -744,7 +841,14 @@ function AuthPage() {
               {mode === "signup" ? "Already have an account?" : "Don't have an account?"}{" "}
               <button
                 type="button"
-                onClick={() => setMode(mode === "signup" ? "login" : "signup")}
+                onClick={() => {
+                  // Leaving the code step must always show a working form.
+                  setAwaitingEmail(null);
+                  setCode("");
+                  setCodeError(null);
+                  setPasswordError(null);
+                  setMode(mode === "signup" ? "login" : "signup");
+                }}
                 className="font-medium text-foreground underline-offset-4 hover:underline"
               >
                 {mode === "signup" ? "Log in" : "Sign up"}

@@ -1,6 +1,7 @@
 import { CookieSettingsLink } from "@/components/cookie-consent";
-import { APPROVED_LINE, BILLING_NOTE, SHORT_LINES } from "@/lib/plans-copy";
-import { STANDARD_PLAN, FOUNDING_PLAN, FOUNDING_LANDLORD_LIMIT, formatGBP } from "@/lib/pricing";
+import { APPROVED_LINE, BILLING_NOTE, BILLING_NO_CARD, FOUNDING_LINES, SHORT_LINES } from "@/lib/plans-copy";
+import { LegalFooterLinks } from "@/components/site-footer";
+import { STANDARD_PLAN, FOUNDING_PLAN, formatGBP } from "@/lib/pricing";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LogoMark } from "@/components/logo";
 import { posthog } from "@/integrations/posthog/client";
@@ -105,37 +106,58 @@ function HomePage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6">
-        <section className="pb-12 pt-12 sm:pt-20">
-          <p className="inline-block -rotate-1 border-2 border-verified px-3 py-2 font-mono text-xs font-bold uppercase tracking-wider text-verified sm:text-sm">
-            // Direct rentals for Northern Ireland
+        <section className="pb-10 pt-6 sm:pb-12 sm:pt-16">
+          <p className="inline-block -rotate-1 border-2 border-verified px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-verified sm:text-sm">
+            // For Northern Ireland landlords with a tenant and no agent
           </p>
-          <h1 className="mt-6 text-5xl font-extrabold leading-[0.95] sm:text-7xl lg:text-8xl">
-            Renting out a property in Northern Ireland, done direct.
+          <h1 className="mt-4 text-4xl font-extrabold leading-[0.95] sm:mt-6 sm:text-7xl lg:text-8xl">
+            Renting out a home in Northern Ireland? See what you have missed.
           </h1>
-          <p className="mt-3 text-5xl font-extrabold leading-[0.95] text-muted-foreground sm:text-7xl lg:text-8xl">
-            No middleman.
+          <p className="mt-4 max-w-2xl text-base leading-snug text-muted-foreground sm:mt-6 sm:text-xl sm:leading-relaxed">
+            One home, one tenant, no agent. Find out what the law asks of you, what is missing and what is
+            due when.
           </p>
-          <div className="brutal-bubble mt-8 inline-block bg-verified px-6 py-4 text-verified-foreground">
-            <p className="font-display text-5xl font-extrabold leading-none sm:text-7xl">{SHORT_LINES.noAgentCommissionHeadline}</p>
+          <div className="mt-5 flex flex-col gap-3 sm:mt-8 sm:flex-row">
+            <Link
+              to="/tenanted"
+              onClick={() => track("hero_tenanted")}
+              className="inline-flex min-h-12 items-center justify-center gap-2 border-2 border-verified bg-verified px-6 py-3 font-display text-base font-extrabold text-verified-foreground transition hover:-translate-y-0.5"
+            >
+              Add my tenanted home <ArrowRight className="h-5 w-5" />
+            </Link>
+            <Link
+              to="/audit"
+              onClick={() => track("hero_audit")}
+              className="inline-flex min-h-12 items-center justify-center gap-2 border-2 border-foreground px-6 py-3 font-display text-base font-extrabold transition hover:bg-foreground hover:text-background"
+            >
+              Check my compliance
+            </Link>
           </div>
+          <p className="mt-4 max-w-2xl text-sm text-muted-foreground">
+            Your home stays private and is never advertised unless you choose to. {BILLING_NO_CARD}
+          </p>
 
-          <div className="brutal-bubble brutal-bubble-paper mt-12 max-w-2xl bg-paper p-6 text-paper-foreground sm:p-8">
+          <div className="brutal-bubble brutal-bubble-paper mt-10 max-w-2xl bg-paper p-6 text-paper-foreground sm:p-8">
             <p className="text-lg leading-relaxed sm:text-xl">
-              Landlords: list, let and manage without the 10–12% + VAT agent cut. Renters: apply direct
-              with one reusable Tenant Passport. Every step follows Northern Ireland law — not England's.
-            </p>
-          </div>
-
-          <div className="brutal-bubble mt-10 max-w-2xl bg-verified p-5 text-verified-foreground">
-            <p className="font-mono text-sm font-bold uppercase leading-relaxed tracking-wide sm:text-base">
-              {APPROVED_LINE}
+              Tenancy Information Notice, deposit protection, safety certificates and landlord registration:
+              record what you have, and RoostNI shows what is missing and reminds you when something is due.
+              Every step follows Northern Ireland law, not England's.
             </p>
           </div>
         </section>
 
-        <section className="grid gap-8 pb-16 md:grid-cols-2">
+        <section className="grid gap-8 pb-10 md:grid-cols-2">
           <AudienceCard
-            n="01 / Tenants"
+            n="01 / Landlords with a tenant"
+            title="I already rent out a home. What do I need to have in place?"
+            body="Add the home privately in about five minutes. See what it involves first, before you create an account."
+            to="/tenanted"
+            onClick={() => track("landlord_tenanted")}
+            tone="verified"
+            wide
+          />
+          <AudienceCard
+            n="02 / Tenants"
             title="How do I find a place to rent in NI without agent fees?"
             body="Cut out the WhatsApp chaos. Browse direct NI homes and apply with one Tenant Passport."
             to="/listings"
@@ -143,22 +165,34 @@ function HomePage() {
             tone="paper"
           />
           <AudienceCard
-            n="02 / Landlords"
-            title="How do I rent out my property in Northern Ireland?"
-            body="List your home in minutes. Founding landlords get a month free. TIN and notice periods handled the NI way."
+            n="03 / Landlords with an empty home"
+            title="How do I let my home in Northern Ireland?"
+            body="List it direct, take applications and issue the lease. Tenancy Information Notice and notice periods handled the NI way."
             to="/list-property"
             onClick={() => track("landlord_list")}
-            tone="verified"
+            tone="outline"
           />
         </section>
-        <p className="-mt-4 mb-8 text-sm font-semibold">
-          <Link to="/how-roostni-is-funded" className="underline">First 20 landlords to add a home: one month free, then £5 a month, locked for 24 months.</Link>
-        </p>
+
+        <Link
+          to="/tenanted"
+          onClick={() => track("founding_banner")}
+          className="mb-12 block border-2 border-verified p-5 transition hover:bg-verified/10 sm:p-6"
+        >
+          <p className="font-mono text-xs font-bold uppercase tracking-wider text-verified">// Founding landlords</p>
+          <p className="mt-2 text-lg font-extrabold leading-snug sm:text-xl">{FOUNDING_LINES.who}</p>
+          <p className="mt-2 text-sm leading-relaxed">
+            {FOUNDING_LINES.price} {FOUNDING_LINES.freeMonth} {BILLING_NO_CARD}
+          </p>
+          <p className="mt-3 inline-flex items-center gap-2 font-bold underline underline-offset-4">
+            Add my tenanted home <ArrowRight className="h-4 w-4" />
+          </p>
+        </Link>
 
         <section className="border-y-2 border-foreground py-8">
           {[
             ["0%", "Commission on your rent"],
-            ["28 days", "TIN deadline, tracked for you"],
+            ["28 days", "Tenancy Information Notice deadline, tracked for new tenancies"],
           ].map(([big, label], i) => (
             <div key={big} className={`py-8 ${i ? "border-t border-border" : ""}`}>
               <p className="font-display text-7xl font-extrabold leading-none text-verified sm:text-8xl">{big}</p>
@@ -183,10 +217,10 @@ function HomePage() {
           <p className="font-mono text-sm font-bold uppercase tracking-wider text-verified">// How it works for landlords</p>
           <ol className="mt-6 grid gap-3">
             {[
-              "Add your home — vacant or already tenanted.",
-              "Advertise it direct, or run your existing tenancy from RoostNI.",
-              "Tenants apply with one Tenant Passport. You check the evidence yourself.",
-              "Issue the lease and track your NI deadlines in one place.",
+              "Add your home. If it already has a tenant, it stays private and is never advertised.",
+              "Record what you have: tenancy dates, deposit protection, certificates and registration.",
+              "RoostNI shows what is missing and reminds you when something is due.",
+              "Letting it again later? Advertise direct and take applications with the Tenant Passport.",
             ].map((step, i) => (
               <li key={step} className="flex gap-4 border-2 border-foreground p-4">
                 <span className="font-display text-2xl font-extrabold text-verified">{i + 1}</span>
@@ -195,18 +229,34 @@ function HomePage() {
             ))}
           </ol>
           <Link
-            to="/auth"
-            search={{ role: "landlord", next: "/dashboard?add=tenanted" }}
-            onClick={() => posthog.capture("move_tenanted_home_clicked", { source: "homepage" })}
+            to="/tenanted"
+            onClick={() => track("how_it_works_tenanted")}
             className="mt-6 inline-flex items-center gap-2 border-2 border-foreground bg-foreground px-5 py-3 font-bold text-background transition hover:bg-verified hover:border-verified"
           >
-            Move a tenanted home to RoostNI <ArrowRight className="h-4 w-4" />
+            Add my tenanted home <ArrowRight className="h-4 w-4" />
           </Link>
           <p className="mt-2 text-sm text-muted-foreground">Already have a tenant? Add the home, keep the tenancy, run it from here. Not advertised.</p>
         </section>
 
+        <section className="border-t-2 border-foreground py-16">
+          <p className="font-mono text-sm font-bold uppercase tracking-wider text-verified">// No agent needed</p>
+          <p className="mt-6 text-4xl font-extrabold leading-[0.95] text-muted-foreground sm:text-6xl">No middleman.</p>
+          <div className="brutal-bubble mt-6 inline-block bg-verified px-6 py-4 text-verified-foreground">
+            <p className="font-display text-4xl font-extrabold leading-none sm:text-6xl">{SHORT_LINES.noAgentCommissionHeadline}</p>
+          </div>
+          <p className="mt-8 max-w-2xl text-lg leading-relaxed">
+            Landlords: list, let and manage without the 10–12% + VAT agent cut. Renters: apply direct with one
+            reusable Tenant Passport.
+          </p>
+        </section>
+
         <section className="py-16">
           <p className="font-mono text-sm font-bold uppercase tracking-wider text-verified">// What it costs</p>
+          <div className="brutal-bubble mt-6 max-w-2xl bg-verified p-5 text-verified-foreground">
+            <p className="font-mono text-sm font-bold uppercase leading-relaxed tracking-wide sm:text-base">
+              {APPROVED_LINE}
+            </p>
+          </div>
           <div className="mt-6 overflow-x-auto">
             <table className="w-full border-2 border-foreground text-left">
               <thead className="bg-foreground text-background font-mono text-xs uppercase">
@@ -232,9 +282,9 @@ function HomePage() {
             </table>
           </div>
           <p className="mt-4 text-sm font-semibold">
-            Founding landlords are the first {FOUNDING_LANDLORD_LIMIT} landlords to add a home: {FOUNDING_PLAN.introMonths} month free from that day, then the founding price, locked for {FOUNDING_PLAN.lockMonths} months.
+            {FOUNDING_LINES.who} {FOUNDING_LINES.price} {FOUNDING_LINES.freeMonth}
           </p>
-          <p className="mt-2 text-sm text-muted-foreground">{SHORT_LINES.noCommissionSentence} {BILLING_NOTE}</p>
+          <p className="mt-2 text-sm text-muted-foreground">{SHORT_LINES.noCommissionSentence} {BILLING_NO_CARD}</p>
         </section>
 
         <section className="border-t-2 border-foreground py-16">
@@ -267,9 +317,12 @@ function HomePage() {
             <Link to="/beta" className="hover:text-foreground">About</Link>
             <Link to="/how-roostni-is-funded" className="hover:text-foreground">How we're funded</Link>
             <Link to="/landlord-registration-ni" className="hover:text-foreground">Landlord registration</Link>
+            <Link to="/terms" className="hover:text-foreground">Terms</Link>
+            <Link to="/privacy" className="hover:text-foreground">Privacy</Link>
             <CookieSettingsLink className="uppercase hover:text-foreground" />
           </div>
         </div>
+        <LegalFooterLinks className="mx-auto max-w-6xl px-4 pb-3 sm:px-6" />
         <p className="mx-auto max-w-6xl px-4 pb-8 text-xs text-muted-foreground sm:px-6">
           RoostNI provides general information, not legal advice. Check current guidance at nidirect.gov.uk.
         </p>
@@ -278,19 +331,24 @@ function HomePage() {
   );
 }
 
-function AudienceCard({ n, title, body, to, onClick, tone }: {
-  n: string; title: string; body: string; to: "/listings" | "/list-property"; onClick: () => void; tone: "paper" | "verified";
+function AudienceCard({ n, title, body, to, onClick, tone, wide = false }: {
+  n: string; title: string; body: string; to: "/listings" | "/list-property" | "/tenanted"; onClick: () => void;
+  tone: "paper" | "verified" | "outline"; wide?: boolean;
 }) {
   return (
     <Link
       to={to}
       onClick={onClick}
-      className={`brutal-bubble group block p-6 transition-transform hover:-translate-y-1 sm:p-8 ${
-        tone === "paper" ? "brutal-bubble-paper bg-paper text-paper-foreground" : "bg-verified text-verified-foreground"
+      className={`group block p-6 transition-transform hover:-translate-y-1 sm:p-8 ${wide ? "md:col-span-2" : ""} ${
+        tone === "paper"
+          ? "brutal-bubble brutal-bubble-paper bg-paper text-paper-foreground"
+          : tone === "verified"
+            ? "brutal-bubble bg-verified text-verified-foreground"
+            : "border-2 border-foreground"
       }`}
     >
       <p className="font-mono text-sm font-bold uppercase">{n}</p>
-      <h2 className="mt-3 text-4xl font-extrabold !text-current sm:text-5xl">{title}</h2>
+      <h2 className="mt-3 text-3xl font-extrabold !text-current sm:text-5xl">{title}</h2>
       <div className="mt-4 flex items-end justify-between gap-4">
         <p className="text-lg font-bold leading-snug sm:text-xl">{body}</p>
         <ArrowRight className="h-6 w-6 shrink-0 transition-transform group-hover:translate-x-1" />

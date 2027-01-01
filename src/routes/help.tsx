@@ -1,4 +1,6 @@
 import { CookieSettingsLink } from "@/components/cookie-consent";
+import { LegalFooterLinks } from "@/components/site-footer";
+import { CONTACT_EMAIL } from "@/lib/site-info";
 import { APPROVED_LINE, SHORT_LINES } from "@/lib/plans-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LogoMark } from "@/components/logo";
@@ -37,8 +39,8 @@ const TENANT_STEPS = [
 ];
 
 const LANDLORD_STEPS = [
-  "Create your account and add a property, including your NI Landlord Registration Number.",
-  "Set rent, deposit, heating type and, for oil or LPG, your Fair Fuel terms.",
+  "Create your account and add your home: address, rent and deposit. Already have a tenant? It stays private and is never advertised.",
+  "Your NI Landlord Registration Number is not needed to add a home. Add it later, along with the deposit scheme and certificates.",
   "Review received passports — identity, income and affordability at a glance.",
   "Issue the lease, protect the deposit within 28 days, then run rent, inventory and repairs from the tenancy workspace.",
 ];
@@ -78,7 +80,7 @@ const FAQS: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "What notice periods apply?",
-    a: "Notice to quit lengths depend on how long the tenant has lived in the property: 4 weeks for under 12 months, 8 weeks for 12 months to 10 years, and 12 weeks for over 10 years. RoostNI works the correct period out from the tenancy start date when you serve a notice.",
+    a: "Notice to quit lengths depend on how long the tenancy has lasted. From a landlord: 4 weeks for a tenancy of 12 months or less, 8 weeks for more than 12 months and up to 10 years, and 12 weeks for more than 10 years. From a tenant: 4 weeks for a tenancy of up to 10 years, and 12 weeks for more than 10 years. RoostNI works the period out from the tenancy start date when you serve a notice.",
   },
   {
     q: "Who can see my documents?",
@@ -159,7 +161,14 @@ function HelpPage() {
         <section className="mt-12 rounded-3xl border border-border bg-surface p-6 shadow-resting sm:p-8">
           <h2 className="font-display text-xl font-semibold tracking-tight">Still stuck?</h2>
           <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-            Use the <span className="font-medium text-foreground">Feedback</span> button in
+            You do not need an account to contact RoostNI. Email{" "}
+            <a href={`mailto:${CONTACT_EMAIL}`} className="font-medium text-foreground underline underline-offset-4">
+              {CONTACT_EMAIL}
+            </a>{" "}
+            and a real person in Northern Ireland will reply.
+          </p>
+          <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
+            Already signed in? Use the <span className="font-medium text-foreground">Feedback</span> button in
             the bottom corner of every signed-in page. It goes straight to the team and a
             one-line note is genuinely useful — tell us what you were trying to do and what
             happened instead.
@@ -190,6 +199,7 @@ function HelpPage() {
           RoostNI — built for Northern Ireland. RoostNI assists, it never decides.
           {" "}<CookieSettingsLink className="underline hover:text-foreground" />
         </p>
+        <LegalFooterLinks className="mx-auto mt-2 w-full max-w-5xl px-4 sm:px-6" />
       </footer>
     </div>
   );

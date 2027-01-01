@@ -1,6 +1,7 @@
 import { CookieSettingsLink } from "@/components/cookie-consent";
 import { Link } from "@tanstack/react-router";
 import { LogoMark } from "@/components/logo";
+import { LegalFooterLinks } from "@/components/site-footer";
 
 export function BlogHeader() {
   return (
@@ -36,6 +37,7 @@ export function BlogFooter() {
           <CookieSettingsLink className="uppercase hover:text-foreground" />
         </div>
       </div>
+      <LegalFooterLinks className="mx-auto max-w-4xl px-4 pb-3 sm:px-6" />
       <p className="mx-auto max-w-4xl px-4 pb-8 text-xs text-muted-foreground sm:px-6">
         RoostNI provides general information, not legal advice. Check current guidance at nidirect.gov.uk.
       </p>

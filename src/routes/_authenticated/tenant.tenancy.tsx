@@ -170,7 +170,7 @@ function TenantTenancyPage() {
       const { data: share, error } = await supabase
         .from("passport_shares")
         .select(
-          "id, tenant_id, listing_id, lease_status, lease_signed_at, lease_sent_at, lease_signed_name, lease_oil_clause, lease_kind, lease_document_path, deposit_status, rent_status, deposit_payment_method, rent_payment_method, deposit_scheme, deposit_cert_number, deposit_cert_path, deposit_protected_at, oil_handover_level, inventory_completed_at, tenancy_start_date, tenancy_status, final_meter_readings, final_oil_level, final_inspection_submitted_at, final_inspection_response, tenancy_completed_at, listing:property_listings!listing_id(id, landlord_id, title, address, location, monthly_rent, deposit, heating_type, enforce_empty_in_full_out, ni_landlord_reg_number)",
+          "id, tenant_id, listing_id, lease_status, lease_signed_at, lease_sent_at, lease_signed_name, lease_oil_clause, lease_kind, lease_document_path, deposit_status, rent_status, deposit_payment_method, rent_payment_method, deposit_scheme, deposit_cert_number, deposit_cert_path, deposit_protected_at, oil_handover_level, inventory_completed_at, tenancy_start_date, tenancy_status, final_meter_readings, final_oil_level, final_inspection_submitted_at, final_inspection_response, tenancy_completed_at, listing:property_listings!listing_id(id, created_at, landlord_id, title, address, location, monthly_rent, deposit, heating_type, enforce_empty_in_full_out, ni_landlord_reg_number)",
         )
         .eq("id", shareId!)
         .maybeSingle();
@@ -271,8 +271,13 @@ function TenantTenancyPage() {
         startDate: share?.tenancy_start_date ?? null,
         monthlyRent: rent,
         receipts,
+        // Tenancy from before RoostNI: earlier months are "not recorded", never overdue.
+        recordsFrom:
+          share?.lease_kind === "existing_agreement"
+            ? ((share.listing as { created_at?: string | null } | null)?.created_at ?? null)
+            : null,
       }),
-    [share?.tenancy_start_date, rent, receipts],
+    [share?.tenancy_start_date, share?.lease_kind, share?.listing, rent, receipts],
   );
   const arrears = useMemo(() => arrearsSummary(schedule), [schedule]);
 

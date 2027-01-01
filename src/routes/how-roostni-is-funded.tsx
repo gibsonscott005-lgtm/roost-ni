@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { LogoMark } from "@/components/logo";
-import { APPROVED_LINE, BILLING_NOTE, STATUTORY_NOTE } from "@/lib/plans-copy";
+import { APPROVED_LINE, BILLING_NO_CARD, FOUNDING_LINES, STATUTORY_NOTE } from "@/lib/plans-copy";
+import { LegalFooterLinks } from "@/components/site-footer";
+import { CONTACT_EMAIL } from "@/lib/site-info";
 import {
   ARCHIVE_UNCOUNT_MONTHS,
   FOUNDING_LANDLORD_LIMIT,
@@ -64,7 +66,7 @@ function FundingPage() {
           <p className="font-display text-xl font-extrabold leading-snug sm:text-2xl">{APPROVED_LINE}</p>
         </div>
 
-        <p className="mt-6 border-2 border-border p-4 font-bold">{BILLING_NOTE}</p>
+        <p className="mt-6 border-2 border-border p-4 font-bold">{BILLING_NO_CARD}</p>
 
         <section className="mt-14 grid gap-6 sm:grid-cols-2">
           <div className="border-2 border-border p-5">
@@ -80,8 +82,8 @@ function FundingPage() {
             <p className="font-mono text-xs font-bold uppercase tracking-wider text-verified">// Founding landlords</p>
             <p className="mt-3 text-3xl font-extrabold">{formatGBP(FOUNDING_PLAN.firstHomePence)} a month</p>
             <ul className="mt-4 space-y-1">
-              <li>for the first {FOUNDING_LANDLORD_LIMIT} landlords who add a home, tenanted or vacant</li>
-              <li>one month free from the day you add a home</li>
+              <li>for the first {FOUNDING_LANDLORD_LIMIT} landlords who add a home. A home that already has a tenant and is never advertised counts</li>
+              <li>one month free. {FOUNDING_LINES.freeMonth}</li>
               <li>then {formatGBP(FOUNDING_PLAN.firstHomePence)} first home, plus {formatGBP(FOUNDING_PLAN.extraHomePence)} each extra</li>
               <li>never more than {formatGBP(FOUNDING_PLAN.capPence)} a month</li>
               <li>price locked for {FOUNDING_PLAN.lockMonths} months</li>
@@ -137,12 +139,13 @@ function FundingPage() {
           <p className="font-display text-xl font-extrabold">Questions?</p>
           <p className="mt-2">
             If something here isn't clear, email{" "}
-            <a href="mailto:scott@roostni.co.uk" className="font-bold underline">scott@roostni.co.uk</a>. A real
+            <a href={`mailto:${CONTACT_EMAIL}`} className="font-bold underline">{CONTACT_EMAIL}</a>. A real
             person in Northern Ireland will reply.
           </p>
         </div>
 
-        <p className="mt-12 text-xs text-muted-foreground">
+        <LegalFooterLinks className="mt-12" />
+        <p className="mt-3 text-xs text-muted-foreground">
           RoostNI provides general information, not legal advice. Check current guidance at nidirect.gov.uk.
         </p>
       </main>

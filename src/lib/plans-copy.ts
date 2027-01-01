@@ -4,7 +4,20 @@
 export const APPROVED_LINE =
   "Every tool is included at every level. Pay by the number of homes you manage. No commission on rent. Never any fees for tenants.";
 
+import { FOUNDING_LANDLORD_LIMIT, FOUNDING_PLAN, STANDARD_PLAN, formatGBP } from "./pricing";
+
 export const BILLING_NOTE = "Billing is not switched on yet. Nothing is charged today.";
+export const BILLING_NO_CARD = "Billing is not switched on yet. Nothing is charged and no card is taken.";
+
+/** Founding offer wording. Figures come from pricing.ts so they can never drift. */
+export const FOUNDING_LINES = {
+  who: `The first ${FOUNDING_LANDLORD_LIMIT} landlords to add a home get a founding place. A home that already has a tenant and is never advertised counts.`,
+  price: `${FOUNDING_PLAN.introMonths === 1 ? "One month" : `${FOUNDING_PLAN.introMonths} months`} free, then ${formatGBP(FOUNDING_PLAN.firstHomePence)} a month for your first home and ${formatGBP(FOUNDING_PLAN.extraHomePence)} for each extra home, never more than ${formatGBP(FOUNDING_PLAN.capPence)} a month. That price is locked for ${FOUNDING_PLAN.lockMonths} months.`,
+  freeMonth: "The free month does not run down while billing is off. It starts on the day billing starts.",
+  held: "You have a founding place.",
+  full: `All ${FOUNDING_LANDLORD_LIMIT} founding places are taken, so the standard price applies: ${formatGBP(STANDARD_PLAN.firstHomePence)} a month for your first home and ${formatGBP(STANDARD_PLAN.extraHomePence)} for each extra home, never more than ${formatGBP(STANDARD_PLAN.capPence)} a month.`,
+} as const;
+
 export const STATUTORY_NOTE = "Statutory tools stay open to everyone.";
 
 export const SHORT_LINES = {

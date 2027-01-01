@@ -1,3 +1,4 @@
+import { LegalFooterLinks } from "@/components/site-footer";
 import { CookieSettingsLink } from "@/components/cookie-consent";
 import { APPROVED_LINE, SHORT_LINES } from "@/lib/plans-copy";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -132,8 +133,8 @@ function BetaPage() {
             icon={Home}
             title="Landlords: list and let"
             steps={[
-              "Create an account and add a property with your NI registration number.",
-              "Set rent, deposit, heating and Fair Fuel terms.",
+              "Create an account and add your home: address, rent and deposit. A home with a tenant stays private.",
+              "Add your NI registration number, deposit scheme and certificates later. None is needed to add a home.",
               "Review received passports and affordability at a glance.",
               "Issue the lease, protect the deposit and run the tenancy.",
             ]}
@@ -211,6 +212,7 @@ function BetaPage() {
           RoostNI — built for Northern Ireland. {APPROVED_LINE}{" "}<Link to="/how-roostni-is-funded" className="underline hover:text-foreground">How RoostNI is funded</Link>
           {" "}<CookieSettingsLink className="underline hover:text-foreground" />
         </p>
+        <LegalFooterLinks className="mx-auto mt-2 w-full max-w-5xl px-4 sm:px-6" />
       </footer>
     </div>
   );

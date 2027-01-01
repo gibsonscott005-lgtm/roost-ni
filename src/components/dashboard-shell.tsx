@@ -1,4 +1,4 @@
-import { cleanName } from "@/lib/display-name";
+import { cleanName, welcomeWord } from "@/lib/display-name";
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { LogoMark } from "@/components/logo";
 import {
@@ -124,10 +124,10 @@ export function DashboardShell({
         <aside className="lg:sticky lg:top-20 lg:self-start">
           <div className="mb-4">
             <p className="inline-block -rotate-2 border-2 border-background bg-verified px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase tracking-widest text-verified-foreground shadow-raised">
-              // Welcome back
+              // {welcomeWord(user?.created_at)}
             </p>
             <p className="mt-3 truncate font-display text-xl font-extrabold tracking-tight">
-              {cleanName(profile?.full_name) || user?.email}
+              {cleanName(profile?.full_name) || "Your RoostNI account"}
             </p>
           </div>
           {isLandlord ? (

@@ -14,7 +14,8 @@ export interface ScheduleReceipt {
   period_label?: string | null;
 }
 
-export type RentMonthState = "paid" | "due" | "overdue" | "upcoming";
+/** "unrecorded" = fell due before the home was added to RoostNI and no payment is logged: never shown as late. */
+export type RentMonthState = "paid" | "due" | "overdue" | "upcoming" | "unrecorded";
 
 export interface RentMonth {
   /** e.g. "Sep 2026" — stored on the receipt as period_label */
@@ -54,8 +55,15 @@ export function buildRentSchedule(opts: {
   monthlyRent: number;
   receipts: ScheduleReceipt[];
   months?: number;
+  /**
+   * For a tenancy that began before RoostNI: the date the home was added.
+   * Months that fell due before it are "unrecorded", not overdue, and the
+   * schedule runs from the tenancy start to a year ahead of today.
+   */
+  recordsFrom?: string | null;
+  now?: Date;
 }): RentMonth[] {
-  const { startDate, monthlyRent, receipts, months = 12 } = opts;
+  const { startDate, monthlyRent, receipts, recordsFrom } = opts;
   if (!startDate) return [];
 
   const start = new Date(`${startDate.slice(0, 10)}T00:00:00`);
@@ -69,8 +77,13 @@ export function buildRentSchedule(opts: {
   // A legacy move-in rent receipt carries no period label; it settles month 0.
   const legacyFirst = rentReceipts.find((r) => !r.period_label) ?? null;
 
-  const today = new Date();
+  const today = opts.now ? new Date(opts.now) : new Date();
   today.setHours(0, 0, 0, 0);
+
+  const joined = recordsFrom ? new Date(`${recordsFrom.slice(0, 10)}T00:00:00`) : null;
+  const joinedOk = joined && !Number.isNaN(joined.getTime()) ? joined : null;
+  const elapsed = (today.getFullYear() - start.getFullYear()) * 12 + (today.getMonth() - start.getMonth());
+  const months = opts.months ?? (joinedOk ? Math.min(600, Math.max(12, elapsed + 12)) : 12);
 
   const out: RentMonth[] = [];
   for (let i = 0; i < months; i++) {
@@ -80,6 +93,7 @@ export function buildRentSchedule(opts: {
 
     let state: RentMonthState;
     if (receipt) state = "paid";
+    else if (joinedOk && due.getTime() < joinedOk.getTime()) state = "unrecorded";
     else if (due.getTime() < today.getTime()) state = "overdue";
     else if (due.getFullYear() === today.getFullYear() && due.getMonth() === today.getMonth())
       state = "due";
@@ -111,6 +125,7 @@ export const RENT_STATE_LABEL: Record<RentMonthState, string> = {
   due: "Due now",
   overdue: "Overdue",
   upcoming: "Upcoming",
+  unrecorded: "Before RoostNI · not recorded",
 };
 
 export function rentStateClasses(state: RentMonthState) {

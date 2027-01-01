@@ -1,4 +1,5 @@
-import { firstName } from "@/lib/display-name";
+import { useQueryClient } from "@tanstack/react-query";
+import { firstName, welcomeWord } from "@/lib/display-name";
 import { posthog } from "@/integrations/posthog/client";
 import { Progress } from "@/components/ui/progress";
 import { checklistProgress } from "@/lib/tenancy-completeness";
@@ -39,7 +40,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { DashboardShell } from "@/components/dashboard-shell";
 import { ListingCover, PhotoPicker, uploadListingPhotos } from "@/components/listing-photos";
-import { PricingBreakdown } from "@/components/pricing-breakdown";
+import { FoundingStatusCard, PricingBreakdown } from "@/components/pricing-breakdown";
 import {
   AvailabilityFields,
   DescriptionField,
@@ -586,7 +587,7 @@ function TenantDashboard() {
           Dashboard overview
         </p>
         <h2 className="mt-1 font-display text-xl font-semibold tracking-tight sm:text-2xl">
-          Welcome back{firstName(profile?.full_name) ? `, ${firstName(profile?.full_name)}` : ""}
+          {welcomeWord(user?.created_at)}{firstName(profile?.full_name) ? `, ${firstName(profile?.full_name)}` : ""}
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
           Here's a snapshot of your tenant activity on RoostNI.
@@ -1098,6 +1099,10 @@ function LandlordOnboarding({ listings, onAdd }: { listings: Listing[]; onAdd: (
     }
   }, []);
 
+  // A landlord whose homes are all tenanted and private is never shown
+  // advertising prompts: the home list and its records progress say what is next.
+  if (listings.length > 0 && listings.every((l) => l.occupancy_status === "tenanted")) return null;
+
   // Value first: add → share → compliance check.
   const first = listings.find((l) => l.is_published) ?? listings[0];
   const stepDone = [listings.length > 0, listings.some((l) => l.is_published), !!audit];
@@ -1239,11 +1244,7 @@ function LandlordOnboarding({ listings, onAdd }: { listings: Listing[]; onAdd: (
         <Step
           n={3}
           title="Run Tenancy Compliance Check & Certificates"
-          body={
-            audit
-              ? `Last score: ${audit.score}% — ${audit.band}`
-              : "Five quick questions on registration, deposits, notices and safety — then log your EPC, gas and electrical certificates."
-          }
+          body="Five quick questions on registration, deposits, notices and safety. Then log your EPC, gas and electrical certificates."
           done={stepDone[2]}
         >
           <Link
@@ -1305,6 +1306,7 @@ function MyProperties({
 
   return (
     <div>
+      {!loading ? <FoundingStatusCard className="mb-6" /> : null}
       {!loading ? <LandlordOnboarding listings={listings} onAdd={onAdd} /> : null}
       <div className="mb-5 flex items-end justify-between gap-3">
         <div>
@@ -1312,7 +1314,7 @@ function MyProperties({
             My properties
           </p>
           <h2 className="mt-1 font-display text-xl font-semibold tracking-tight sm:text-2xl">
-            Active listings
+            My homes
           </h2>
         </div>
         <button
@@ -1327,7 +1329,7 @@ function MyProperties({
 
       {loading ? (
         <div className="rounded-sm border border-border bg-surface p-6 text-sm text-muted-foreground">
-          Loading listings…
+          Loading your homes…
         </div>
       ) : (
         <ul className="overflow-hidden rounded-sm border border-border bg-surface shadow-floating">
@@ -1414,11 +1416,11 @@ function MyProperties({
                         <Link
                           to="/dashboard/listing-edit"
                           search={{ id: l.id }}
-                          title="Add your NI Landlord Registration Number before tenant move-in"
+                          title="Add your NI Landlord Registration Number when you have it"
                           className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800 hover:brightness-95"
                         >
                           <Info className="h-3 w-3 shrink-0" />
-                          LRN pending
+                          Registration number to add
                         </Link>
                       ) : null}
                     </div>
@@ -1591,15 +1593,24 @@ function AddPropertyForm({
   const [deposit, setDeposit] = useState("");
   const [postcode, setPostcode] = useState("");
   const [regNumber, setRegNumber] = useState("");
-  const [heating, setHeating] = useState<HeatingOption>("Oil");
+  const { add: addMode } = Route.useSearch();
+  const startTenanted = addMode === "tenanted";
+  // A tenanted home is a private record, not an advert: no heating, fuel or
+  // tenant-preference defaults are assumed for it.
+  const [heating, setHeating] = useState<HeatingOption | "">(startTenanted ? "" : "Oil");
   const [heatingOpen, setHeatingOpen] = useState(false);
   const [fuelPolicy, setFuelPolicy] = useState(true);
   const [prefs, setPrefs] = useState<string[]>(["No pets", "Non-smokers"]);
+  const qc = useQueryClient();
   const [submitting, setSubmitting] = useState<false | "private" | "publish">(false);
   const [photos, setPhotos] = useState<File[]>([]);
   const [details, setDetails] = useState<ListingDetailInput>(emptyListingDetails);
-  const { add: addMode } = Route.useSearch();
-  const [occupancy, setOccupancy] = useState<"tenanted" | "vacant">(addMode === "tenanted" ? "tenanted" : "vacant");
+  const [occupancy, setOccupancyRaw] = useState<"tenanted" | "vacant">(startTenanted ? "tenanted" : "vacant");
+  const [heatingTouched, setHeatingTouched] = useState(false);
+  const setOccupancy = (next: "tenanted" | "vacant") => {
+    setOccupancyRaw(next);
+    if (!heatingTouched) setHeating(next === "tenanted" ? "" : "Oil");
+  };
   const [tenantName, setTenantName] = useState("");
   const [tenantEmail, setTenantEmail] = useState("");
   const [tenancyStart, setTenancyStart] = useState("");
@@ -1674,9 +1685,9 @@ function AddPropertyForm({
           monthly_rent: Number(rent),
           deposit: Number(deposit),
           ni_landlord_reg_number: regNumber.trim() || "Pending",
-          heating_type: heating,
-          enforce_empty_in_full_out: usesFuelTank(heating) ? fuelPolicy : false,
-          tenant_preferences: prefs,
+          heating_type: heating || "Not recorded",
+          enforce_empty_in_full_out: !isTenanted && usesFuelTank(heating) ? fuelPolicy : false,
+          tenant_preferences: isTenanted ? [] : prefs,
           is_published: !isTenanted && mode === "publish",
           occupancy_status: occupancy,
           existing_tenancy_start: isTenanted && tenancyStart ? tenancyStart : null,
@@ -1744,6 +1755,7 @@ function AddPropertyForm({
       setTenancyStart("");
       setDepositScheme("");
       setDepositRef("");
+      void qc.invalidateQueries({ queryKey: ["billing-snapshot"] });
       await onCreated();
     } catch (err: unknown) {
       toast.error("Could not save property", {
@@ -1777,8 +1789,14 @@ function AddPropertyForm({
           New property
         </p>
         <h2 className="mt-1 font-display text-xl font-semibold tracking-tight sm:text-2xl">
-          Add a property to RoostNI
+          {isTenanted ? "Add your tenanted home" : "Add a property to RoostNI"}
         </h2>
+        {isTenanted ? (
+          <p className="mt-1 max-w-prose text-sm text-muted-foreground">
+            One short page. The home stays private and is never advertised unless you choose to later. You can
+            add the deposit scheme, certificates and your registration number afterwards.
+          </p>
+        ) : null}
       </div>
 
       <FormCard eyebrow="Step 01" title="Is the property occupied?">
@@ -1847,7 +1865,7 @@ function AddPropertyForm({
                 className={inputCx}
               />
             </Field>
-            <Field label="Tenancy start date">
+            <Field label="Tenancy start date (if known)">
               <input
                 type="date"
                 value={tenancyStart}
@@ -1962,7 +1980,11 @@ function AddPropertyForm({
           </Field>
           <Field
             label="NI Landlord Registration Number (optional)"
-            hint="You can add your LRN later before tenant move-in. We'll flag it as pending on your property."
+            hint={
+              isTenanted
+                ? "Not needed to add the home. Add it later, when you have it to hand."
+                : "You can add it later. We'll show it as still to add on your property."
+            }
             className="sm:col-span-2"
           >
             <div className="relative">
@@ -1970,7 +1992,7 @@ function AddPropertyForm({
               <input
                 value={regNumber}
                 onChange={(e) => setRegNumber(e.target.value.toUpperCase())}
-                placeholder="Leave blank if pending"
+                placeholder="Leave blank to add later"
                 className={`${inputCx} pl-9 uppercase tracking-wider`}
               />
             </div>
@@ -1983,34 +2005,40 @@ function AddPropertyForm({
           <span>
             Add more details (optional)
             <span className="mt-0.5 block text-xs font-normal text-muted-foreground">
-              Bedrooms, photos, heating, description and tenant preferences — add now or later.
+              {isTenanted
+                ? "Bedrooms, features, photos and heating. Add now or later."
+                : "Bedrooms, photos, heating, description and tenant preferences. Add now or later."}
             </span>
           </span>
           <ChevronDown className="h-4 w-4 shrink-0 transition group-open/more:rotate-180" />
         </summary>
 
-      <FormCard eyebrow="Details" title="Property basics">
+      <FormCard eyebrow="Optional" title="Property basics">
         <PropertyBasicsFields value={details} onChange={setDetails} />
       </FormCard>
 
-      <FormCard eyebrow="Step 04" title="Availability">
-        <AvailabilityFields value={details} onChange={setDetails} />
-      </FormCard>
+      {isTenanted ? null : (
+        <>
+          <FormCard eyebrow="Optional" title="Availability">
+            <AvailabilityFields value={details} onChange={setDetails} />
+          </FormCard>
 
-      <FormCard eyebrow="Step 05" title="Description">
-        <DescriptionField value={details} onChange={setDetails} />
-      </FormCard>
+          <FormCard eyebrow="Optional" title="Description">
+            <DescriptionField value={details} onChange={setDetails} />
+          </FormCard>
+        </>
+      )}
 
-      <FormCard eyebrow="Step 06" title="Features & running costs">
+      <FormCard eyebrow="Optional" title="Features & running costs">
         <FeaturesFields value={details} onChange={setDetails} />
       </FormCard>
 
-      <FormCard eyebrow="Step 07" title="Property photos">
+      <FormCard eyebrow="Optional" title={isTenanted ? "Property photos (private to you)" : "Property photos"}>
         <PhotoPicker files={photos} onChange={setPhotos} />
       </FormCard>
 
 
-      <FormCard eyebrow="Step 09" title="Smart infrastructure">
+      <FormCard eyebrow="Optional" title="Heating">
         <Field label="Heating & utility type">
           <div className="relative mt-1.5">
             <button
@@ -2022,7 +2050,7 @@ function AddPropertyForm({
             >
               <span className="flex items-center gap-2">
                 <Flame className="h-4 w-4 text-muted-foreground" />
-                {heating}
+                {heating || "Not recorded"}
               </span>
               <ChevronDown
                 className={`h-4 w-4 text-muted-foreground transition ${heatingOpen ? "rotate-180" : ""}`}
@@ -2043,6 +2071,7 @@ function AddPropertyForm({
                         aria-selected={active}
                         onClick={() => {
                           setHeating(opt);
+                          setHeatingTouched(true);
                           setHeatingOpen(false);
                         }}
                         className={`flex w-full items-center justify-between rounded-lg px-3 py-2.5 text-sm transition ${
@@ -2062,7 +2091,7 @@ function AddPropertyForm({
           </div>
         </Field>
 
-        {usesFuelTank(heating) ? (
+        {isTenanted ? null : usesFuelTank(heating) ? (
           <div className="mt-5 overflow-hidden rounded-sm border border-verified/30 bg-verified-soft/40">
             <div className="flex items-start gap-3 p-5">
               <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-verified text-[var(--color-verified-foreground)]">
@@ -2118,7 +2147,8 @@ function AddPropertyForm({
         )}
       </FormCard>
 
-      <FormCard eyebrow="Step 10" title="Tenant requirements">
+      {isTenanted ? null : (
+      <FormCard eyebrow="Optional" title="Tenant requirements">
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           {TENANT_PREFS.map(({ label, hint }) => {
             const active = prefs.includes(label);
@@ -2160,11 +2190,13 @@ function AddPropertyForm({
           </span>
         </div>
       </FormCard>
+      )}
       </details>
 
       <PricingBreakdown
         className="mt-5"
-        title="What this listing would cost"
+        title={isTenanted ? "What this home would cost" : "What this property would cost"}
+        adding={1}
       />
 
       <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">

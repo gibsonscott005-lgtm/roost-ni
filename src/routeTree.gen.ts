@@ -21,10 +21,13 @@ import { Route as LandlordRegistrationNiRouteImport } from './routes/landlord-re
 import { Route as ListPropertyRouteImport } from './routes/list-property'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as NoticeToQuitNiRouteImport } from './routes/notice-to-quit-ni'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as RentReceiptsNiRouteImport } from './routes/rent-receipts-ni'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TenancyInformationNoticeNiRouteImport } from './routes/tenancy-information-notice-ni'
+import { Route as TenantedRouteImport } from './routes/tenanted'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
 import { Route as Char91DotmcpChar93ListToolsRouteImport } from './routes/[.mcp]/list-tools'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
@@ -114,6 +117,11 @@ const NoticeToQuitNiRoute = NoticeToQuitNiRouteImport.update({
   path: '/notice-to-quit-ni',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RentReceiptsNiRoute = RentReceiptsNiRouteImport.update({
   id: '/rent-receipts-ni',
   path: '/rent-receipts-ni',
@@ -135,6 +143,16 @@ const TenancyInformationNoticeNiRoute =
     path: '/tenancy-information-notice-ni',
     getParentRoute: () => rootRouteImport,
   } as any)
+const TenantedRoute = TenantedRouteImport.update({
+  id: '/tenanted',
+  path: '/tenanted',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UnsubscribeRoute = UnsubscribeRouteImport.update({
   id: '/unsubscribe',
   path: '/unsubscribe',
@@ -312,10 +330,13 @@ export interface FileRoutesByFullPath {
   '/list-property': typeof ListPropertyRoute
   '/mcp': typeof McpRoute
   '/notice-to-quit-ni': typeof NoticeToQuitNiRoute
+  '/privacy': typeof PrivacyRoute
   '/rent-receipts-ni': typeof RentReceiptsNiRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tenancy-information-notice-ni': typeof TenancyInformationNoticeNiRoute
+  '/tenanted': typeof TenantedRoute
+  '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -358,10 +379,13 @@ export interface FileRoutesByTo {
   '/list-property': typeof ListPropertyRoute
   '/mcp': typeof McpRoute
   '/notice-to-quit-ni': typeof NoticeToQuitNiRoute
+  '/privacy': typeof PrivacyRoute
   '/rent-receipts-ni': typeof RentReceiptsNiRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tenancy-information-notice-ni': typeof TenancyInformationNoticeNiRoute
+  '/tenanted': typeof TenantedRoute
+  '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -405,10 +429,13 @@ export interface FileRoutesById {
   '/list-property': typeof ListPropertyRoute
   '/mcp': typeof McpRoute
   '/notice-to-quit-ni': typeof NoticeToQuitNiRoute
+  '/privacy': typeof PrivacyRoute
   '/rent-receipts-ni': typeof RentReceiptsNiRoute
   '/reset-password': typeof ResetPasswordRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/tenancy-information-notice-ni': typeof TenancyInformationNoticeNiRoute
+  '/tenanted': typeof TenantedRoute
+  '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
   '/.mcp/list-tools': typeof Char91DotmcpChar93ListToolsRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -453,10 +480,13 @@ export interface FileRouteTypes {
     | '/list-property'
     | '/mcp'
     | '/notice-to-quit-ni'
+    | '/privacy'
     | '/rent-receipts-ni'
     | '/reset-password'
     | '/sitemap.xml'
     | '/tenancy-information-notice-ni'
+    | '/tenanted'
+    | '/terms'
     | '/unsubscribe'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
@@ -499,10 +529,13 @@ export interface FileRouteTypes {
     | '/list-property'
     | '/mcp'
     | '/notice-to-quit-ni'
+    | '/privacy'
     | '/rent-receipts-ni'
     | '/reset-password'
     | '/sitemap.xml'
     | '/tenancy-information-notice-ni'
+    | '/tenanted'
+    | '/terms'
     | '/unsubscribe'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
@@ -545,10 +578,13 @@ export interface FileRouteTypes {
     | '/list-property'
     | '/mcp'
     | '/notice-to-quit-ni'
+    | '/privacy'
     | '/rent-receipts-ni'
     | '/reset-password'
     | '/sitemap.xml'
     | '/tenancy-information-notice-ni'
+    | '/tenanted'
+    | '/terms'
     | '/unsubscribe'
     | '/.mcp/list-tools'
     | '/.well-known/oauth-protected-resource'
@@ -593,10 +629,13 @@ export interface RootRouteChildren {
   ListPropertyRoute: typeof ListPropertyRoute
   McpRoute: typeof McpRoute
   NoticeToQuitNiRoute: typeof NoticeToQuitNiRoute
+  PrivacyRoute: typeof PrivacyRoute
   RentReceiptsNiRoute: typeof RentReceiptsNiRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TenancyInformationNoticeNiRoute: typeof TenancyInformationNoticeNiRoute
+  TenantedRoute: typeof TenantedRoute
+  TermsRoute: typeof TermsRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
   Char91DotmcpChar93ListToolsRoute: typeof Char91DotmcpChar93ListToolsRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
@@ -700,6 +739,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof NoticeToQuitNiRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/rent-receipts-ni': {
       id: '/rent-receipts-ni'
       path: '/rent-receipts-ni'
@@ -726,6 +772,20 @@ declare module '@tanstack/react-router' {
       path: '/tenancy-information-notice-ni'
       fullPath: '/tenancy-information-notice-ni'
       preLoaderRoute: typeof TenancyInformationNoticeNiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tenanted': {
+      id: '/tenanted'
+      path: '/tenanted'
+      fullPath: '/tenanted'
+      preLoaderRoute: typeof TenantedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/unsubscribe': {
@@ -1003,10 +1063,13 @@ const rootRouteChildren: RootRouteChildren = {
   ListPropertyRoute: ListPropertyRoute,
   McpRoute: McpRoute,
   NoticeToQuitNiRoute: NoticeToQuitNiRoute,
+  PrivacyRoute: PrivacyRoute,
   RentReceiptsNiRoute: RentReceiptsNiRoute,
   ResetPasswordRoute: ResetPasswordRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   TenancyInformationNoticeNiRoute: TenancyInformationNoticeNiRoute,
+  TenantedRoute: TenantedRoute,
+  TermsRoute: TermsRoute,
   UnsubscribeRoute: UnsubscribeRoute,
   Char91DotmcpChar93ListToolsRoute: Char91DotmcpChar93ListToolsRoute,
   Char91DotwellKnownChar93OauthProtectedResourceRoute:

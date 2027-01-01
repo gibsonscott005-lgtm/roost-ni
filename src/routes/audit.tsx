@@ -1,3 +1,4 @@
+import { LegalFooterLinks } from "@/components/site-footer";
 import { CookieSettingsLink } from "@/components/cookie-consent";
 import { RelatedTools } from "@/components/related-tools";
 import { APPROVED_LINE, SHORT_LINES } from "@/lib/plans-copy";
@@ -615,6 +616,7 @@ function AuditPage() {
           RoostNI — tenancy admin built for Northern Ireland.
           {" "}<CookieSettingsLink className="underline hover:text-foreground" />
         </p>
+        <LegalFooterLinks className="mx-auto mt-2 w-full max-w-3xl px-4 sm:px-6" />
       </footer>
     </div>
   );

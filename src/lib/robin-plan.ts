@@ -43,7 +43,7 @@ export function foundingPlacesLeft(landlordsWhoListed: number): number {
 export function foundingOfferLine(placesLeft: number | null): string {
   const f = FOUNDING_PLAN, s = STANDARD_PLAN;
   const count = placesLeft === null ? "" : `${placesLeft} of ${FOUNDING_LANDLORD_LIMIT} founding places left. `;
-  return `${count}First ${FOUNDING_LANDLORD_LIMIT} landlords who add a home (tenanted or not): first month free from the day they add a home, then ${formatGBP(f.firstHomePence)} for the first home and ${formatGBP(f.extraHomePence)} for each extra, capped at ${formatGBP(f.capPence)}, locked for 24 months. After that: ${formatGBP(s.firstHomePence)} and ${formatGBP(s.extraHomePence)}, capped at ${formatGBP(s.capPence)}. No commission on rent. Never any fees for tenants. Statutory tools stay open to everyone. Billing is not switched on yet.`;
+  return `${count}First ${FOUNDING_LANDLORD_LIMIT} landlords who add a home (tenanted or not): first month free (it starts when billing starts), then ${formatGBP(f.firstHomePence)} for the first home and ${formatGBP(f.extraHomePence)} for each extra, capped at ${formatGBP(f.capPence)}, locked for 24 months. After that: ${formatGBP(s.firstHomePence)} and ${formatGBP(s.extraHomePence)}, capped at ${formatGBP(s.capPence)}. No commission on rent. Never any fees for tenants. Statutory tools stay open to everyone. Billing is not switched on yet.`;
 }
 
 /** Short founding line every founding post carries word for word. */

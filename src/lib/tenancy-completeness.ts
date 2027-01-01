@@ -41,7 +41,7 @@ export function tenancyChecklist(r: CompletenessInput): ChecklistItem[] {
     { key: "protected", label: "Date deposit protected", done: has(r.deposit_protected_at) },
     { key: "tenant", label: "Tenant names", done: has(r.tenant_name) },
     { key: "contact", label: "Tenant contact details", done: has(r.tenant_email) || has(r.tenant_phone) },
-    { key: "tin", label: "Date tenancy information notice given", done: has(r.tin_given_at) },
+    { key: "tin", label: "Date Tenancy Information Notice given", done: has(r.tin_given_at) },
     { key: "reg", label: "Landlord registration number", done: reg !== "" && reg.toLowerCase() !== "pending" },
   ];
 }
@@ -65,4 +65,81 @@ export function checklistProgress(r: CompletenessInput): { done: number; total: 
   const list = tenancyChecklist(r);
   const done = list.filter((i) => i.done).length;
   return done === list.length ? null : { done, total: list.length };
+}
+
+/* ------------------------------------------------------------------ */
+/* Dated catch-up checklist for a tenancy that began before RoostNI     */
+/* ------------------------------------------------------------------ */
+
+export type CatchUpStatus = "recorded" | "missing";
+
+export interface CatchUpItem {
+  key: "tin" | "deposit" | "registration";
+  title: string;
+  status: CatchUpStatus;
+  /** What is on record, with its date, or exactly what is missing. Never a countdown. */
+  detail: string;
+  guidance: string;
+  /** Form field the "Record what you have" action opens. */
+  field: string;
+}
+
+function day(v: string | null | undefined): string {
+  if (!v) return "";
+  const d = new Date(`${v.slice(0, 10)}T00:00:00`);
+  return Number.isNaN(d.getTime())
+    ? v
+    : d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/**
+ * RoostNI cannot know whether an older tenancy met a deadline at the time, so
+ * these items only ever say "recorded" (with the landlord's own date) or
+ * "record missing". No deadline is invented and nothing is called overdue.
+ */
+export function catchUpItems(r: CompletenessInput): CatchUpItem[] {
+  const reg = (r.ni_landlord_reg_number ?? "").trim();
+  const regSaved = reg !== "" && reg.toLowerCase() !== "pending";
+  const noDeposit = r.deposit !== null && r.deposit !== undefined && Number(r.deposit) === 0;
+  const depositMissing = [
+    has(r.deposit_received_at) ? null : "date received",
+    has(r.deposit_scheme) ? null : "scheme",
+    has(r.deposit_protected_at) ? null : "date protected",
+  ].filter((x): x is string => x !== null);
+
+  return [
+    {
+      key: "tin",
+      title: "Tenancy Information Notice",
+      status: has(r.tin_given_at) ? "recorded" : "missing",
+      detail: has(r.tin_given_at)
+        ? `Given on ${day(r.tin_given_at)} (your record)`
+        : "Record missing: no date saved",
+      guidance:
+        "A Tenancy Information Notice is given to the tenant free of charge within 28 days of the tenancy being granted. If you gave one, record the date. If you cannot find one, create one in the Documents tab, give it to your tenant and record the date you gave it. RoostNI does not judge whether an older tenancy met the rule at the time.",
+      field: "tin_given_at",
+    },
+    {
+      key: "deposit",
+      title: "Deposit protection",
+      status: noDeposit || depositMissing.length === 0 ? "recorded" : "missing",
+      detail: noDeposit
+        ? "No deposit taken (your record)"
+        : depositMissing.length === 0
+          ? `Received on ${day(r.deposit_received_at)}, protected on ${day(r.deposit_protected_at)} with ${r.deposit_scheme} (your record)`
+          : `Record missing: ${depositMissing.join(", ")}${has(r.deposit_protected_at) ? `. Protected on ${day(r.deposit_protected_at)}` : ""}`,
+      guidance:
+        "A deposit is protected in an approved scheme, TDS Northern Ireland or MyDeposits Northern Ireland, within 28 days of receiving it, and the tenant is given written details within 35 days of receiving it. Record the dates from your scheme certificate. RoostNI does not start a countdown from dates that have already passed.",
+      field: depositMissing[0] === "scheme" ? "deposit_scheme" : depositMissing[0] === "date protected" ? "deposit_protected_at" : "deposit_received_at",
+    },
+    {
+      key: "registration",
+      title: "Landlord registration",
+      status: regSaved ? "recorded" : "missing",
+      detail: regSaved ? `Number saved: ${reg}` : "Record missing: no registration number saved",
+      guidance:
+        "Private landlords in Northern Ireland register with the Landlord Registration Scheme. Add your registration number here when you have it. It is not needed to add a home.",
+      field: "ni_landlord_reg_number",
+    },
+  ];
 }

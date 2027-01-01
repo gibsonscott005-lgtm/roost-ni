@@ -1,3 +1,4 @@
+import { PASSWORD_GUIDANCE, passwordProblem } from "@/lib/password-rules";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { LogoMark } from "@/components/logo";
 import { useEffect, useState } from "react";
@@ -67,7 +68,12 @@ function ResetPasswordPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (submitting || mismatch || password.length < 6) return;
+    if (submitting || mismatch) return;
+    const problem = passwordProblem(password);
+    if (problem) {
+      toast.error("Choose a stronger password", { description: `${problem} ${PASSWORD_GUIDANCE}` });
+      return;
+    }
     setSubmitting(true);
     try {
       const { error } = await supabase.auth.updateUser({ password });
@@ -133,12 +139,12 @@ function ResetPasswordPage() {
                   <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <input
                     required
-                    minLength={6}
+                    minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     type="password"
                     autoComplete="new-password"
-                    placeholder="At least 6 characters"
+                    placeholder="At least 8 characters, a letter and a number"
                     className={`${inputCx} pl-9`}
                   />
                 </div>
@@ -150,7 +156,7 @@ function ResetPasswordPage() {
                   <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                   <input
                     required
-                    minLength={6}
+                    minLength={8}
                     value={confirm}
                     onChange={(e) => setConfirm(e.target.value)}
                     type="password"

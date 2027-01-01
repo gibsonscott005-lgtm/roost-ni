@@ -110,6 +110,7 @@ interface ShareRow {
   tenant: { full_name: string | null } | null;
   listing: {
     id: string;
+    created_at?: string | null;
     title: string;
     address: string | null;
     location: string | null;
@@ -121,6 +122,7 @@ interface ShareRow {
     existing_tenant_name: string | null;
   } | null;
   tin_on_file_reported_at: string | null;
+  tin_given_at?: string | null;
 }
 
 interface ReceiptRow {
@@ -180,7 +182,7 @@ function ManageTenancyPage() {
       const { data: share, error } = await supabase
         .from("passport_shares")
         .select(
-          `id, tenant_id, listing_id, lease_status, tin_on_file_reported_at, lease_signed_at, lease_signed_name, lease_sent_at, lease_oil_clause, lease_kind, lease_document_path, deposit_status, rent_status, deposit_payment_method, rent_payment_method, deposit_scheme, deposit_cert_number, deposit_cert_path, deposit_protected_at, deposit_received_at, prescribed_info_given_at, oil_handover_level, inventory_completed_at, tenancy_start_date, tenancy_status, final_meter_readings, final_oil_level, final_inspection_submitted_at, final_inspection_response, tenancy_completed_at, tenant:profiles!tenant_id(full_name), listing:property_listings!listing_id(id, title, address, location, monthly_rent, deposit, heating_type, ni_landlord_reg_number, enforce_empty_in_full_out, ${TENANCY_RECORD_EMBED})`,
+          `id, tenant_id, listing_id, lease_status, tin_on_file_reported_at, tin_given_at, lease_signed_at, lease_signed_name, lease_sent_at, lease_oil_clause, lease_kind, lease_document_path, deposit_status, rent_status, deposit_payment_method, rent_payment_method, deposit_scheme, deposit_cert_number, deposit_cert_path, deposit_protected_at, deposit_received_at, prescribed_info_given_at, oil_handover_level, inventory_completed_at, tenancy_start_date, tenancy_status, final_meter_readings, final_oil_level, final_inspection_submitted_at, final_inspection_response, tenancy_completed_at, tenant:profiles!tenant_id(full_name), listing:property_listings!listing_id(id, created_at, title, address, location, monthly_rent, deposit, heating_type, ni_landlord_reg_number, enforce_empty_in_full_out, ${TENANCY_RECORD_EMBED})`,
         )
         .eq("id", shareId!)
         .maybeSingle();
@@ -397,14 +399,18 @@ function ManageTenancyPage() {
     share?.tenancy_start_date ??
     (share?.lease_signed_at ? share.lease_signed_at.slice(0, 10) : null);
 
+  // A tenancy from before RoostNI: months that fell due before the home was
+  // added are "not recorded", never overdue.
+  const recordsFrom = share?.lease_kind === "existing_agreement" ? (share.listing?.created_at ?? null) : null;
   const schedule = useMemo(
     () =>
       buildRentSchedule({
         startDate: share?.tenancy_start_date ?? null,
         monthlyRent: rent,
         receipts,
+        recordsFrom,
       }),
-    [share?.tenancy_start_date, rent, receipts],
+    [share?.tenancy_start_date, rent, receipts, recordsFrom],
   );
   const arrears = useMemo(() => arrearsSummary(schedule), [schedule]);
 
@@ -606,6 +612,7 @@ function ManageTenancyPage() {
           tinAcknowledgedAt={share.lease_signed_at}
           existingTenancy={isExisting}
           tinOnFileReportedAt={share.tin_on_file_reported_at}
+          tinGivenAt={share.tin_given_at ?? null}
         />
         {isExisting ? <TenancyRecordsPanel shareId={share.id} /> : <TinGivenPanel shareId={share.id} />}
         <Tabs defaultValue={searchTab || "overview"} className="w-full">
@@ -662,6 +669,7 @@ function ManageTenancyPage() {
               onLogPayment={logRentPayment}
               onRemind={sendRentReminder}
               existingTenancy={isExisting}
+              recordsFrom={recordsFrom}
             />
 
             <div className="overflow-hidden rounded-sm border border-border bg-surface">
@@ -1242,7 +1250,10 @@ function RentScheduleCard({
   onLogPayment,
   onRemind,
   existingTenancy = false,
+  recordsFrom = null,
 }: {
+  /** Date the home was added to RoostNI (existing tenancies only). */
+  recordsFrom?: string | null;
   startDate: string | null;
   suggestedStart: string | null;
   schedule: RentMonth[];
@@ -1258,6 +1269,9 @@ function RentScheduleCard({
     startDate || suggestedStart || new Date().toISOString().slice(0, 10),
   );
   const [openMonth, setOpenMonth] = useState<string | null>(null);
+  const [showEarlier, setShowEarlier] = useState(false);
+  const earlierCount = schedule.filter((m) => m.state === "unrecorded").length;
+  const visibleSchedule = showEarlier ? schedule : schedule.filter((m) => m.state !== "unrecorded");
 
   if (!startDate) {
     return (
@@ -1308,7 +1322,23 @@ function RentScheduleCard({
 
       {existingTenancy ? (
         <div className="border-b border-border bg-surface-muted px-5 py-3 text-sm text-muted-foreground">
-          This tenancy began before RoostNI. Log any payments you've received; past months are not marked as late.
+          This tenancy began before RoostNI. Months are never marked as late here. Log the payments you have
+          received and RoostNI keeps the record from now on.
+          {earlierCount > 0 ? (
+            <span className="mt-2 block">
+              {earlierCount} {earlierCount === 1 ? "month" : "months"} fell due before you added this home
+              {recordsFrom ? ` on ${new Date(recordsFrom).toLocaleDateString("en-GB")}` : ""}. RoostNI has no
+              payment history for {earlierCount === 1 ? "it" : "them"}, so {earlierCount === 1 ? "it is" : "they are"} shown
+              as “before RoostNI · not recorded”, not as unpaid.{" "}
+              <button
+                type="button"
+                onClick={() => setShowEarlier((v) => !v)}
+                className="font-semibold text-foreground underline underline-offset-2"
+              >
+                {showEarlier ? "Hide earlier months" : "Add payment history for earlier months"}
+              </button>
+            </span>
+          ) : null}
         </div>
       ) : arrears.monthsBehind > 0 ? (
         <div className="border-b border-border bg-red-50 px-5 py-3 text-sm text-red-700">
@@ -1322,7 +1352,7 @@ function RentScheduleCard({
       )}
 
       <ul className="divide-y divide-border text-sm">
-        {schedule.map((m) => (
+        {visibleSchedule.map((m) => (
           <li key={m.periodLabel} className="px-5 py-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="min-w-[160px]">
@@ -1334,7 +1364,7 @@ function RentScheduleCard({
               <span className="text-sm">£{Number(m.amount).toLocaleString()}</span>
               {existingTenancy && m.state !== "paid" ? (
                 <span className="rounded-full bg-surface-muted px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                  Not logged
+                  {m.state === "unrecorded" ? RENT_STATE_LABEL.unrecorded : m.state === "upcoming" ? RENT_STATE_LABEL.upcoming : "Not logged"}
                 </span>
               ) : (
                 <span
@@ -1926,7 +1956,7 @@ function DocumentsTab({
 
       <PricingBreakdown
         className="md:col-span-2"
-        title="What your homes would cost"
+        title="What your homes cost"
       />
     </div>
   );

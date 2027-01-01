@@ -14,7 +14,7 @@ export interface PricingPlan {
   firstHomePence: number;
   extraHomePence: number;
   capPence: number;
-  /** Months at no charge from the day the first home is added. */
+  /** Months at no charge. They start when billing starts, never while billing is off. */
   introMonths: number;
   /** Months the price is locked for. 0 = no lock promised. */
   lockMonths: number;

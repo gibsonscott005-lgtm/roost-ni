@@ -28,7 +28,10 @@ export function ComplianceHealthBar({
   tinAcknowledgedAt,
   existingTenancy = false,
   tinOnFileReportedAt = null,
+  tinGivenAt = null,
 }: {
+  /** Landlord's own record of the date a notice was given (existing tenancies). */
+  tinGivenAt?: string | null;
   /** Tenancy began before RoostNI: no deadline alarms, no legal position stated. */
   existingTenancy?: boolean;
   tinOnFileReportedAt?: string | null;
@@ -62,7 +65,7 @@ export function ComplianceHealthBar({
       key: "TIN",
       label: "Tenancy Information Notice",
       state: "info",
-      detail: tinOnFileReportedAt ? "Landlord says a notice is on file" : "Not recorded",
+      detail: tinGivenAt ? `Given on ${new Date(`${tinGivenAt.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB")} (your record)` : tinOnFileReportedAt ? "Landlord says a notice is on file" : "Record missing: add the date below",
     };
   } else if (tinAcknowledgedAt) {
     tin = { key: "TIN", label: "Tenancy Information Notice", state: "ok", detail: "Issued & acknowledged" };

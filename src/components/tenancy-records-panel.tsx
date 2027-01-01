@@ -7,9 +7,35 @@ import { Progress } from "@/components/ui/progress";
 import { TENANCY_RECORD_EMBED, withTenancyRecord } from "@/lib/tenancy-record";
 import {
   COMPLETION_TARGET_DAYS,
+  catchUpItems,
   daysSinceAdded,
   tenancyChecklist,
 } from "@/lib/tenancy-completeness";
+import { certificateState, usePropertyCertificates } from "@/components/property-certificates";
+import { CERTIFICATE_KINDS, currentCertificates } from "@/lib/certificates";
+
+const FIELD_LABELS: Record<string, string> = {
+  tenancy_start_date: "Tenancy start date",
+  monthly_rent: "Rent amount",
+  rent_frequency: "Rent frequency",
+  deposit: "Deposit amount",
+  deposit_received_at: "Date deposit received",
+  deposit_scheme: "Deposit scheme",
+  deposit_protected_at: "Date deposit protected",
+  existing_tenant_name: "Tenant names",
+  existing_tenant_email: "Tenant email",
+  tenant_phone: "Tenant phone",
+  tin_given_at: "Date Tenancy Information Notice given",
+  ni_landlord_reg_number: "Landlord registration number",
+};
+const DATE_FIELDS = new Set(["tenancy_start_date", "deposit_received_at", "deposit_protected_at", "tin_given_at"]);
+const MONEY_FIELDS = new Set(["monthly_rent", "deposit"]);
+
+function showValue(key: string, v: string): string {
+  if (DATE_FIELDS.has(key)) return new Date(`${v.slice(0, 10)}T00:00:00`).toLocaleDateString("en-GB");
+  if (MONEY_FIELDS.has(key)) return `£${Number(v).toLocaleString()}`;
+  return v;
+}
 
 const SCHEMES = ["TDS Northern Ireland", "MyDeposits Northern Ireland"];
 
@@ -56,11 +82,17 @@ export function TenancyRecordsPanel({ shareId }: { shareId: string }) {
   });
   const row = q.data;
   const [form, setForm] = useState<Record<string, string>>({});
+  // What was already saved (from the add-home form or an earlier visit). These
+  // are summarised, not asked again, unless the landlord chooses to edit them.
+  const [saved, setSaved] = useState<Record<string, string>>({});
+  const [editAll, setEditAll] = useState(false);
+  const [openGuide, setOpenGuide] = useState<string | null>(null);
+  const certs = usePropertyCertificates(row?.listing_id ?? null);
 
   useEffect(() => {
     if (!row) return;
     const l = row.listing;
-    setForm({
+    const next = {
       tenancy_start_date: row.tenancy_start_date ?? "",
       rent_frequency: row.rent_frequency ?? "",
       deposit_received_at: row.deposit_received_at ?? "",
@@ -73,7 +105,9 @@ export function TenancyRecordsPanel({ shareId }: { shareId: string }) {
       ni_landlord_reg_number: l?.ni_landlord_reg_number && l.ni_landlord_reg_number !== "Pending" ? l.ni_landlord_reg_number : "",
       existing_tenant_name: l?.existing_tenant_name ?? "",
       existing_tenant_email: l?.existing_tenant_email ?? "",
-    });
+    };
+    setForm(next);
+    setSaved(next);
   }, [row]);
 
   const save = useMutation({
@@ -152,17 +186,62 @@ export function TenancyRecordsPanel({ shareId }: { shareId: string }) {
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setForm((f) => ({ ...f, [k]: e.target.value }));
   const input = "mt-1 w-full rounded-sm border border-border bg-background px-3 py-2 text-sm";
-  const field = (k: string, label: string, type = "text", extra?: React.ReactNode) => (
-    <label className="block text-xs font-medium">
-      {label}
-      {extra ?? <input type={type} className={input} value={form[k] ?? ""} onChange={set(k)} />}
-    </label>
-  );
+  const alreadySaved = (k: string) => (saved[k] ?? "").trim() !== "";
+  const field = (k: string, label: string, type = "text", extra?: React.ReactNode) =>
+    !editAll && alreadySaved(k) ? null : (
+      <label key={k} className="block text-xs font-medium">
+        {label}
+        {extra ?? <input id={`rec-${k}`} type={type} className={input} value={form[k] ?? ""} onChange={set(k)} />}
+      </label>
+    );
+  const savedKeys = Object.keys(FIELD_LABELS).filter(alreadySaved);
+  const openField = (k: string) => {
+    setEditAll(true);
+    setTimeout(() => {
+      const el = document.getElementById(`rec-${k}`);
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+      el?.focus();
+    }, 50);
+  };
+
+  const catchUp = catchUpItems({
+    tenancy_start_date: saved["tenancy_start_date"] || null,
+    monthly_rent: Number(saved["monthly_rent"]) || null,
+    rent_frequency: saved["rent_frequency"] || null,
+    deposit: saved["deposit"] ? Number(saved["deposit"]) : null,
+    deposit_received_at: saved["deposit_received_at"] || null,
+    deposit_scheme: saved["deposit_scheme"] || null,
+    deposit_protected_at: saved["deposit_protected_at"] || null,
+    tenant_name: saved["existing_tenant_name"] || null,
+    tenant_email: saved["existing_tenant_email"] || null,
+    tenant_phone: saved["tenant_phone"] || null,
+    tin_given_at: saved["tin_given_at"] || null,
+    ni_landlord_reg_number: saved["ni_landlord_reg_number"] || null,
+  });
+  const currentCerts = currentCertificates(certs.data ?? []);
+  const certLines = CERTIFICATE_KINDS.filter((k) => k.key !== "Other").map((k) => {
+    const mine = currentCerts.filter((c) => c.kind === k.key);
+    if (mine.length === 0) return { label: k.label, text: "No record", ok: false };
+    const worst = mine
+      .map((c) => ({ c, st: certificateState(c.expires_on) }))
+      .sort((a, b) => (a.st.days ?? 99999) - (b.st.days ?? 99999))[0]!;
+    const date = worst.c.expires_on
+      ? new Date(`${worst.c.expires_on}T00:00:00`).toLocaleDateString("en-GB")
+      : null;
+    return {
+      label: k.label,
+      text: !date ? "On file, no expiry date recorded" : worst.st.state === "expired" ? `Expired on ${date}` : `Expires on ${date}`,
+      ok: worst.st.state !== "expired",
+    };
+  });
+  const certsMissing = certLines.filter((c) => c.text === "No record").length;
+  const chip = (ok: boolean) =>
+    `shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${ok ? "bg-verified-soft text-verified" : "bg-amber-100 text-amber-800"}`;
 
   return (
     <section className="rounded-sm border border-border bg-surface p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-semibold">Your tenancy records</h2>
+        <h2 className="text-base font-semibold">Catch up your tenancy records</h2>
         <span className="text-sm font-semibold">
           {done} of {list.length} done
         </span>
@@ -173,14 +252,91 @@ export function TenancyRecordsPanel({ shareId }: { shareId: string }) {
           ? "All records in place. RoostNI will stop reminding you."
           : `RoostNI helps you stay on top of your legal duties. Aim to finish within ${COMPLETION_TARGET_DAYS} days${daysLeft > 0 ? ` (${daysLeft} left)` : ""}. This is RoostNI's target, not a legal deadline, and every tool stays open while you finish.`}
       </p>
-      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+      <ul className="mt-4 grid gap-3" aria-label="Catch-up checklist">
+        {catchUp.map((item) => (
+          <li key={item.key} className="rounded-sm border border-border p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{item.title}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">{item.detail}</p>
+              </div>
+              <span className={chip(item.status === "recorded")}>
+                {item.status === "recorded" ? "Recorded" : "Record missing"}
+              </span>
+            </div>
+            <div className="mt-2 flex flex-wrap items-center gap-3 text-xs">
+              <button
+                type="button"
+                onClick={() => openField(item.field)}
+                className="rounded-full border border-border px-3 py-1 font-semibold hover:bg-surface-muted"
+              >
+                {item.status === "recorded" ? "Change" : "Record what you have"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setOpenGuide(openGuide === item.key ? null : item.key)}
+                className="font-medium underline underline-offset-2"
+                aria-expanded={openGuide === item.key}
+              >
+                What is this?
+              </button>
+            </div>
+            {openGuide === item.key ? (
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{item.guidance}</p>
+            ) : null}
+          </li>
+        ))}
+        <li className="rounded-sm border border-border p-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="text-sm font-semibold">Safety certificates</p>
+            <span className={chip(certsMissing === 0 && certLines.every((c) => c.ok))}>
+              {certs.isLoading ? "Checking" : certsMissing > 0 ? "Record missing" : certLines.every((c) => c.ok) ? "Recorded" : "Expired"}
+            </span>
+          </div>
+          <ul className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+            {certLines.map((c) => (
+              <li key={c.label}>
+                {c.label}: <span className={c.ok ? "" : "font-semibold text-foreground"}>{c.text}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Add each certificate with its expiry date in the Documents tab below. Expiry dates come from the
+            certificates you enter.
+          </p>
+        </li>
+      </ul>
+
+      {savedKeys.length > 0 && !editAll ? (
+        <div className="mt-4 rounded-sm bg-surface-muted p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-semibold">Already recorded. You will not be asked again.</p>
+            <button type="button" onClick={() => setEditAll(true)} className="text-xs font-semibold underline underline-offset-2">
+              Edit
+            </button>
+          </div>
+          <dl className="mt-2 grid gap-x-4 gap-y-1 text-xs sm:grid-cols-2">
+            {savedKeys.map((k) => (
+              <div key={k} className="flex justify-between gap-3">
+                <dt className="text-muted-foreground">{FIELD_LABELS[k]}</dt>
+                <dd className="truncate font-medium">{showValue(k, saved[k] ?? "")}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ) : null}
+
+      {!editAll && complete ? null : (
+        <p className="mt-4 text-xs font-semibold">{editAll ? "All records" : "Still to record"}</p>
+      )}
+      <div className="mt-2 grid gap-3 sm:grid-cols-2">
         {field("tenancy_start_date", "Tenancy start date", "date")}
         {field("monthly_rent", "Rent amount (£)", "number")}
         {field(
           "rent_frequency",
           "Rent frequency",
           "",
-          <select className={input} value={form.rent_frequency ?? ""} onChange={set("rent_frequency")}>
+          <select id="rec-rent_frequency" className={input} value={form.rent_frequency ?? ""} onChange={set("rent_frequency")}>
             <option value="">Choose…</option>
             <option value="weekly">Weekly</option>
             <option value="fortnightly">Fortnightly</option>
@@ -193,7 +349,7 @@ export function TenancyRecordsPanel({ shareId }: { shareId: string }) {
           "deposit_scheme",
           "Deposit scheme",
           "",
-          <select className={input} value={form.deposit_scheme ?? ""} onChange={set("deposit_scheme")}>
+          <select id="rec-deposit_scheme" className={input} value={form.deposit_scheme ?? ""} onChange={set("deposit_scheme")}>
             <option value="">Choose…</option>
             {SCHEMES.map((s) => (
               <option key={s} value={s}>{s}</option>
@@ -204,12 +360,13 @@ export function TenancyRecordsPanel({ shareId }: { shareId: string }) {
         {field("existing_tenant_name", "Tenant names")}
         {field("existing_tenant_email", "Tenant email", "email")}
         {field("tenant_phone", "Tenant phone", "tel")}
-        {field("tin_given_at", "Date tenancy information notice given", "date")}
+        {field("tin_given_at", "Date Tenancy Information Notice given", "date")}
         {field("ni_landlord_reg_number", "Landlord registration number")}
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
         Rent frequency is for your records. The rent ledger still works month by month. These dates are your own
-        records: RoostNI does not check them or start any countdowns from them.
+        records: RoostNI does not check them, and it does not start a countdown or call anything overdue from a
+        date that has already passed.
       </p>
       <button
         type="button"
