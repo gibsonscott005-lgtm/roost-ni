@@ -106,29 +106,30 @@ function HomePage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 sm:px-6">
-        <section className="pb-10 pt-6 sm:pb-12 sm:pt-16">
-          <p className="inline-block -rotate-1 border-2 border-verified px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-verified sm:text-sm">
+        <section className="pb-10 pt-5 sm:pb-12 sm:pt-16">
+          {/* The label is dropped on phones so both buttons sit above the cookie banner on a first visit. */}
+          <p className="hidden -rotate-1 border-2 border-verified px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-verified sm:inline-block sm:text-sm">
             // For Northern Ireland landlords with a tenant and no agent
           </p>
-          <h1 className="mt-4 text-4xl font-extrabold leading-[0.95] sm:mt-6 sm:text-7xl lg:text-8xl">
+          <h1 className="text-4xl font-extrabold leading-[0.95] sm:mt-6 sm:text-7xl lg:text-8xl">
             Renting out a home in Northern Ireland? See what you have missed.
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-snug text-muted-foreground sm:mt-6 sm:text-xl sm:leading-relaxed">
+          <p className="mt-3 max-w-2xl text-base leading-snug text-muted-foreground sm:mt-6 sm:text-xl sm:leading-relaxed">
             One home, one tenant, no agent. Find out what the law asks of you, what is missing and what is
             due when.
           </p>
-          <div className="mt-5 flex flex-col gap-3 sm:mt-8 sm:flex-row">
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:mt-8 sm:flex sm:gap-3">
             <Link
               to="/tenanted"
               onClick={() => track("hero_tenanted")}
-              className="inline-flex min-h-12 items-center justify-center gap-2 border-2 border-verified bg-verified px-6 py-3 font-display text-base font-extrabold text-verified-foreground transition hover:-translate-y-0.5"
+              className="inline-flex min-h-12 items-center justify-center gap-2 border-2 border-verified bg-verified px-3 py-2.5 text-center font-display text-sm font-extrabold leading-tight text-verified-foreground transition hover:-translate-y-0.5 sm:px-6 sm:py-3 sm:text-base"
             >
-              Add my tenanted home <ArrowRight className="h-5 w-5" />
+              Add my tenanted home <ArrowRight className="hidden h-5 w-5 sm:block" />
             </Link>
             <Link
               to="/audit"
               onClick={() => track("hero_audit")}
-              className="inline-flex min-h-12 items-center justify-center gap-2 border-2 border-foreground px-6 py-3 font-display text-base font-extrabold transition hover:bg-foreground hover:text-background"
+              className="inline-flex min-h-12 items-center justify-center gap-2 border-2 border-foreground px-3 py-2.5 text-center font-display text-sm font-extrabold leading-tight transition hover:bg-foreground hover:text-background sm:px-6 sm:py-3 sm:text-base"
             >
               Check my compliance
             </Link>
