@@ -1,6 +1,6 @@
 import { BILLING_NO_CARD, FOUNDING_LINES, SHORT_LINES } from "@/lib/plans-copy";
 import { PASSWORD_GUIDANCE, PASSWORD_MIN_LENGTH, passwordProblem } from "@/lib/password-rules";
-import { TENANTED_NEXT } from "@/lib/site-info";
+import { TENANTED_NEXT, resolveAuthJourney } from "@/lib/site-info";
 import { getEventContext } from "@/lib/utm-session";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { LogoMark } from "@/components/logo";
@@ -15,22 +15,13 @@ export const Route = createFileRoute("/auth")({
   staticData: { sitemap: false },
   validateSearch: (
     search: Record<string, unknown>,
-  ): { role?: "tenant" | "landlord"; next?: string; email?: string; listingId?: string; mode?: "login" } => {
+  ): { role?: "tenant" | "landlord"; next?: string; email?: string; listingId?: string; mode?: "login"; intent?: "tenanted" } => {
     const role = search['role'];
     const rawNext = search['next'];
     const rawEmail = search['email'];
     const rawListingId = search['listingId'];
     const rawMode = search['mode'];
-    // Same-origin paths only: a leading "//" is a scheme-relative external
-    // URL, and a backslash anywhere (e.g. "/\evil.example") is normalised by
-    // browsers into one — reject both.
-    const next =
-      typeof rawNext === "string" &&
-      rawNext.startsWith("/") &&
-      !rawNext.startsWith("//") &&
-      !rawNext.includes("\\")
-        ? rawNext
-        : undefined;
+    const { next, tenanted } = resolveAuthJourney(rawNext, search['intent']);
     const email =
       typeof rawEmail === "string" && rawEmail.includes("@") && rawEmail.length <= 200
         ? rawEmail
@@ -40,7 +31,8 @@ export const Route = createFileRoute("/auth")({
         ? rawListingId
         : undefined;
     return {
-      ...(role === "tenant" || role === "landlord" ? { role } : {}),
+      ...(tenanted ? { role: "landlord" as const, intent: "tenanted" as const } :
+        role === "tenant" || role === "landlord" ? { role } : {}),
       ...(next ? { next } : {}),
       ...(email ? { email } : {}),
       ...(listingId ? { listingId } : {}),
@@ -206,9 +198,10 @@ function AuthPage() {
     email: emailFromSearch,
     listingId,
     mode: modeFromSearch,
+    intent,
   } = Route.useSearch();
   // Arriving from the "already-tenanted home" route: keep that context through sign-up.
-  const tenantedRoute = nextFromSearch === TENANTED_NEXT;
+  const tenantedRoute = intent === "tenanted" || nextFromSearch === TENANTED_NEXT;
   const [role, setRole] = useState<Role>(roleFromSearch ?? (tenantedRoute ? "landlord" : "tenant"));
   const [fullName, setFullName] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -245,7 +238,9 @@ function AuthPage() {
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: awaitingEmail,
-      options: { emailRedirectTo: `${window.location.origin}/auth` },
+      options: { emailRedirectTo: `${window.location.origin}/auth${
+        nextFromSearch ? `?next=${encodeURIComponent(nextFromSearch)}` : ""
+      }` },
     });
     if (error) toast.error("Couldn't resend the email", { description: error.message });
     else toast.success("Email sent again");
@@ -349,7 +344,7 @@ function AuthPage() {
     });
 
     return () => sub.subscription.unsubscribe();
-  }, [navigate, nextFromSearch]);
+  }, [navigate, nextFromSearch, tenantedRoute]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
