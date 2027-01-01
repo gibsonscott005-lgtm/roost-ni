@@ -38,3 +38,7 @@
 - Founding status is derived, not stored: src/lib/founding.ts orders landlords by their first added home and pricing.functions.ts returns it in the billing snapshot, so the dashboard card and pricing panel can never disagree.
 - Public contact email and business identity live only in src/lib/site-info.ts; footers use LegalFooterLinks so Terms, Privacy and contact stay identical on every public page.
 - Tenancies from before RoostNI use catchUpItems (tenancy-completeness.ts) and the rent schedule's recordsFrom option, which only ever say "record missing" or "not recorded", never overdue, because past deadlines cannot be known.
+- One-off emails go through sendOnce (src/lib/send-once.server.ts): one stable key per event so repeats never duplicate, with a dated second key only after the email service reports that key as failed, because a failed key is refused for good.
+- The welcome email is requested from the signed-in layout as well as the sign-in page, sent before the profile is marked, and awaited before any full-page redirect, so a cut-off request cannot mark it sent without sending.
+- Browse prominence is decided by countRealPublishedHomes (src/lib/real-homes.ts) and isTestListing, not a setting, so home alerts lead while no real home is advertised and Browse returns by itself.
+- Compliance check questions, scoring and dated results live in src/lib/audit.ts; the server recomputes the score and builds the result email from the answers, so nothing free-text from the browser is stored as a score or emailed.

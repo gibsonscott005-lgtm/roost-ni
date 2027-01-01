@@ -269,7 +269,7 @@ function HomePage() {
               {APPROVED_LINE}
             </p>
           </div>
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          <div className="mt-9 grid gap-3 sm:grid-cols-2">
             <div className="border-2 border-verified p-5">
               <p className="font-mono text-xs font-bold uppercase tracking-wider text-verified">{FOUNDING_LINES.open}</p>
               <p className="mt-2 text-lg font-extrabold leading-snug">{FOUNDING_LINES.oneHome}</p>

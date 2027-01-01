@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Batch 2: compliance check rebuilt (separate EPC/alarms/gas, dated result, email with consent, every completion recorded), "Founding places open", Browse demoted to home alerts while no real home is advertised, GDPR claim removed, logo and badge fixed, one-home pricing first, checklist date, "Private — not advertised", welcome email trigger repaired. Not published.
+- [ ] Prove the welcome and result emails in a real inbox — waits for the owner to sign up / use the check with a real address (test addresses are refused by the email service).
+
 - [x] Fix tenanted sign-up intent and legacy destination; mobile context, landlord session return to form, private test-home save and founding dashboard verified. Password-entry sign-in and fresh confirmation email not exercised.
 
 - [x] Tenanted-home records checklist, 10-day RoostNI target reminders (days 3, 7, 10, then weekly), founding count excludes test homes, "add a property" wording. Tenant invite (D) not built by request.
