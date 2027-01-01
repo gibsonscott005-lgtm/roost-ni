@@ -44,6 +44,49 @@ export function checkInvite(
   return null;
 }
 
+/** A tenancy has one tenant; a few different addresses are allowed for typos, no more. */
+export const MAX_INVITE_ADDRESSES = 3;
+
+export type RecipientRefusal = "no_record_email" | "own_email" | "too_many_addresses";
+
+/**
+ * Who an invite goes to. The recipient is never taken from the request: it is
+ * the tenant email saved on the tenancy record, so every invite matches the
+ * record the landlord keeps, and a tenancy cannot be used to email a list.
+ */
+export function inviteRecipient(
+  recordEmail: string | null | undefined,
+  landlordEmail: string | null | undefined,
+  previousEmails: readonly string[],
+): { email: string } | { refusal: RecipientRefusal } {
+  const email = normaliseEmail(recordEmail);
+  if (!isValidEmail(email)) return { refusal: "no_record_email" };
+  if (email === normaliseEmail(landlordEmail)) return { refusal: "own_email" };
+  const seen = new Set(previousEmails.map(normaliseEmail));
+  if (!seen.has(email) && seen.size >= MAX_INVITE_ADDRESSES) return { refusal: "too_many_addresses" };
+  return { email };
+}
+
+export const RECIPIENT_REFUSAL_MESSAGE: Record<RecipientRefusal, string> = {
+  no_record_email: "Save your tenant's email address on the tenancy record first.",
+  own_email: "That is your own email address. Enter your tenant's address.",
+  too_many_addresses:
+    "This tenancy has already been invited at three different addresses. Contact us and we'll help you link your tenant.",
+};
+
+/** Landlord-entered text shown in the invite email: no links, no line breaks, capped length. */
+export function inviteText(v: string | null | undefined, max: number): string | undefined {
+  const s = (v ?? "")
+    .replace(/(https?:\/\/|www\.)\S+/gi, "")
+    .replace(/\b\S+\.(com|net|org|co|uk|io|info|biz|ru|cn|xyz|top|link|app|dev)\b\S*/gi, "")
+    .replace(/[\r\n\t<>]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max)
+    .trim();
+  return s || undefined;
+}
+
 export const REFUSAL_MESSAGE: Record<InviteRefusal, string> = {
   not_found: "This invite link isn't valid. Ask your landlord to send a new one.",
   used: "This invite has already been used. Ask your landlord to send a new one if you need it.",

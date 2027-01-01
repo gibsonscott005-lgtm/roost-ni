@@ -6,7 +6,19 @@ import { supabase } from "@/integrations/supabase/client";
 import { sendTenancyInvite } from "@/lib/tenancy-invite.functions";
 
 /** Landlord invites the tenant of an existing tenancy by email (single-use link). */
-export function TenantInviteCard({ shareId, defaultEmail, linked }: { shareId: string; defaultEmail?: string | null; linked: boolean }) {
+export function TenantInviteCard({
+  shareId,
+  listingId,
+  landlordId,
+  defaultEmail,
+  linked,
+}: {
+  shareId: string;
+  listingId: string;
+  landlordId?: string | null;
+  defaultEmail?: string | null;
+  linked: boolean;
+}) {
   const send = useServerFn(sendTenancyInvite);
   const qc = useQueryClient();
   const [email, setEmail] = useState(defaultEmail ?? "");
@@ -38,6 +50,7 @@ export function TenantInviteCard({ shareId, defaultEmail, linked }: { shareId: s
       <p className="font-semibold">Invite your tenant</p>
       <p className="mt-1 text-muted-foreground">
         They get a single-use link (valid 14 days) to see receipts, repairs and notices. Tenants never pay anything.
+        The invite goes to the tenant email saved on this tenancy record.
       </p>
       <form
         className="mt-3 flex flex-wrap gap-2"
@@ -45,14 +58,26 @@ export function TenantInviteCard({ shareId, defaultEmail, linked }: { shareId: s
           e.preventDefault();
           setBusy(true);
           try {
-            const r = await send({ data: { shareId, email } });
-            if (r.sent) toast.success("Invite sent", { description: email });
+            // The invite always goes to the tenant email kept on the tenancy record.
+            const recordEmail = email.trim().toLowerCase();
+            if (recordEmail !== (defaultEmail ?? "").trim().toLowerCase()) {
+              const { error: saveError } = await supabase
+                .from("property_tenancy_records")
+                .upsert(
+                  { listing_id: listingId, landlord_id: landlordId, existing_tenant_email: recordEmail } as never,
+                  { onConflict: "listing_id" },
+                );
+              if (saveError) throw new Error("Couldn't save the tenant's email on the tenancy record");
+            }
+            const r = await send({ data: { shareId } });
+            if (r.sent) toast.success("Invite sent", { description: r.email });
             else toast.error("That address can't receive emails from RoostNI", { description: "Check it with your tenant." });
           } catch (err) {
             toast.error("Couldn't send the invite", { description: err instanceof Error ? err.message : "Please try again" });
           }
           setBusy(false);
           qc.invalidateQueries({ queryKey: ["tenancy-invite", shareId] });
+          qc.invalidateQueries({ queryKey: ["tenancy-records", shareId] });
         }}
       >
         <input

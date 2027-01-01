@@ -377,7 +377,7 @@ export function TenancyRecordsPanel({ shareId }: { shareId: string }) {
       >
         {save.isPending ? "Saving…" : "Save records"}
       </button>
-      <TenantInviteCard shareId={row.id} defaultEmail={row.listing?.existing_tenant_email} linked={!!row.tenant_id} />
+      <TenantInviteCard shareId={row.id} listingId={row.listing_id} landlordId={row.listing?.landlord_id} defaultEmail={row.listing?.existing_tenant_email} linked={!!row.tenant_id} />
     </section>
   );
 }

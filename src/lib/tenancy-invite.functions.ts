@@ -1,8 +1,10 @@
 import { createServerFn } from '@tanstack/react-start'
 import { getRequest } from '@tanstack/react-start/server'
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware'
-import { checkInvite, hashToken, inviteExpiry, isValidEmail, newToken, normaliseEmail, REFUSAL_MESSAGE } from '@/lib/tenancy-invite'
+import { checkInvite, hashToken, inviteExpiry, inviteRecipient, inviteText, newToken, RECIPIENT_REFUSAL_MESSAGE, REFUSAL_MESSAGE } from '@/lib/tenancy-invite'
 import { cleanName } from '@/lib/display-name'
+
+type InviteRec = { existing_tenant_name: string | null; existing_tenant_email: string | null }
 
 function requestOrigin(): string {
   const req = getRequest()
@@ -11,53 +13,61 @@ function requestOrigin(): string {
   return sandboxHost ? `https://${sandboxHost}` : url.origin
 }
 
-/** Landlord sends a single-use invite for one of their existing tenancies. */
+/**
+ * Landlord sends a single-use invite for one of their existing tenancies.
+ * The request names only the tenancy: the recipient is the tenant email saved
+ * on that tenancy's record, never an address supplied with the request.
+ */
 export const sendTenancyInvite = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { shareId: string; email: string }) => {
-    const email = normaliseEmail(d?.email)
+  .inputValidator((d: { shareId: string }) => {
     if (typeof d?.shareId !== 'string' || !/^[0-9a-f-]{36}$/i.test(d.shareId)) throw new Error('Invalid tenancy')
-    if (!isValidEmail(email)) throw new Error('Please enter a valid email address')
-    return { shareId: d.shareId, email }
+    return { shareId: d.shareId }
   })
   .handler(async ({ data, context }) => {
     // RLS: a landlord can only read shares on their own listings.
     const { data: share } = await context.supabase
       .from('passport_shares')
-      .select('id, tenant_id, lease_kind, tenancy_status, listing:property_listings!listing_id(landlord_id, address, rec:property_tenancy_records(existing_tenant_name))')
+      .select('id, tenant_id, lease_kind, tenancy_status, listing:property_listings!listing_id(landlord_id, address, rec:property_tenancy_records(existing_tenant_name, existing_tenant_email))')
       .eq('id', data.shareId)
       .maybeSingle()
-    const rawListing = (share as unknown as { listing: { landlord_id: string; address: string; rec: { existing_tenant_name: string | null } | { existing_tenant_name: string | null }[] | null } | null } | null)?.listing
+    const rawListing = (share as unknown as { listing: { landlord_id: string; address: string; rec: InviteRec | InviteRec[] | null } | null } | null)?.listing
     const recRow = rawListing ? (Array.isArray(rawListing.rec) ? rawListing.rec[0] : rawListing.rec) : null
-    const listing = rawListing ? { ...rawListing, existing_tenant_name: recRow?.existing_tenant_name ?? null } : null
+    const listing = rawListing ? { ...rawListing, existing_tenant_name: recRow?.existing_tenant_name ?? null, existing_tenant_email: recRow?.existing_tenant_email ?? null } : null
     if (!share || !listing || listing.landlord_id !== context.userId) throw new Error('Tenancy not found')
     if (share.lease_kind !== 'existing_agreement' || share.tenancy_status === 'completed') throw new Error('Invites are only for existing tenancies')
     if (share.tenant_id) throw new Error('A tenant is already linked to this tenancy')
 
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server')
+    const { data: earlier } = await supabaseAdmin.from('tenancy_invites').select('email').eq('share_id', data.shareId).limit(1000)
+    const { data: me } = await supabaseAdmin.auth.admin.getUserById(context.userId)
+    const landlordEmail = me?.user?.email ?? null
+    const recipient = inviteRecipient(listing.existing_tenant_email, landlordEmail, (earlier ?? []).map((r) => r.email))
+    if ('refusal' in recipient) throw new Error(RECIPIENT_REFUSAL_MESSAGE[recipient.refusal])
+    const email = recipient.email
     const now = new Date()
     // One live invite per tenancy: older unused ones are cancelled.
     await supabaseAdmin.from('tenancy_invites').update({ revoked_at: now.toISOString() })
       .eq('share_id', data.shareId).is('used_at', null).is('revoked_at', null)
     const token = newToken()
     const { data: row, error } = await supabaseAdmin.from('tenancy_invites').insert({
-      share_id: data.shareId, landlord_id: context.userId, email: data.email,
+      share_id: data.shareId, landlord_id: context.userId, email,
       token_hash: await hashToken(token), expires_at: inviteExpiry(now).toISOString(),
     }).select('id').single()
     if (error || !row) throw new Error('Could not create the invite')
 
     const { data: prof } = await supabaseAdmin.from('profiles').select('full_name').eq('id', context.userId).maybeSingle()
     const { sendTemplateEmail } = await import('@/lib/email-templates/send-email')
-    const result = await sendTemplateEmail('tenancy-invite', data.email, {
+    const result = await sendTemplateEmail('tenancy-invite', email, {
       templateData: {
-        tenantName: cleanName(listing.existing_tenant_name) ?? undefined,
-        landlordName: cleanName(prof?.full_name) ?? undefined,
-        address: listing.address,
+        tenantName: inviteText(cleanName(listing.existing_tenant_name), 60),
+        landlordName: inviteText(cleanName(prof?.full_name), 80),
+        address: inviteText(listing.address, 160),
         url: `${requestOrigin()}/invite?token=${token}`,
       },
       idempotencyKey: `tenancy-invite-${row.id}`,
     })
-    return { sent: result.sent }
+    return { sent: result.sent, email }
   })
 
 /** Signed-in tenant accepts an invite; attaches them to the tenancy. */
