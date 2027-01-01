@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, Clock, ShieldCheck } from "lucide-react";
 import { certificateState, usePropertyCertificates } from "@/components/property-certificates";
+import { currentCertificates } from "@/lib/certificates";
 
 type ItemState = "ok" | "warn" | "bad" | "info";
 
@@ -37,13 +38,21 @@ export function ComplianceHealthBar({
 }) {
   const { data: certs = [], isLoading } = usePropertyCertificates(propertyId);
 
+  const currentCerts = currentCertificates(certs);
   const items: Item[] = REQUIRED.map(({ key, label }) => {
-    const latest = certs.find((c) => c.kind === key);
-    if (!latest) return { key, label, state: "bad", detail: "Not on file" };
-    const s = certificateState(latest.expires_on);
-    if (s.state === "expired") return { key, label, state: "bad", detail: "Expired" };
-    if (s.state === "expiring")
-      return { key, label, state: "warn", detail: `Expires in ${s.days} days` };
+    const relevant = currentCerts.filter((c) => c.kind === key);
+    if (relevant.length === 0) return { key, label, state: "bad", detail: "Not on file" };
+
+    // A home can have several current gas records, one per appliance or flue.
+    // Show the worst state so an earlier expiry is never hidden.
+    const states = relevant.map((cert) => certificateState(cert.expires_on));
+    if (states.some((s) => s.state === "expired")) {
+      return { key, label, state: "bad", detail: "Expired" };
+    }
+    const expiring = states
+      .filter((s) => s.state === "expiring")
+      .sort((a, b) => (a.days ?? 0) - (b.days ?? 0))[0];
+    if (expiring) return { key, label, state: "warn", detail: `Expires in ${expiring.days} days` };
     return { key, label, state: "ok", detail: "On file" };
   });
 

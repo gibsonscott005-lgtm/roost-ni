@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -15,45 +15,22 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const CERTIFICATES_BUCKET = "property-certificates";
 
-export const CERTIFICATE_KINDS = [
-  {
-    key: "EPC",
-    label: "Energy Performance Certificate",
-    hint: "Required before a property is advertised. Valid for 10 years.",
-  },
-  {
-    key: "Gas Safety",
-    label: "Gas Safety Record (CP12)",
-    hint: "Required annually where there is a gas appliance.",
-  },
-  {
-    key: "Electrical",
-    label: "Electrical safety (EICR)",
-    hint: "Recommended every 5 years, or on change of tenancy.",
-  },
-  {
-    key: "Alarms",
-    label: "Smoke, heat & carbon monoxide alarms",
-    hint: "Smoke and heat alarms must be interlinked. Carbon monoxide alarms do not need to be. Record the date the alarms were last checked.",
-  },
-  {
-    key: "Other",
-    label: "Other certificate",
-    hint: "Oil tank inspection, boiler service, anything else you keep on file.",
-  },
-] as const;
+import {
+  CERTIFICATE_KINDS,
+  currentCertificateIds,
+  currentCertificates,
+  orderCertificates,
+  type CertificateRecord,
+} from "@/lib/certificates";
 
-export interface PropertyCertificate {
-  id: string;
-  property_id: string;
+export { CERTIFICATE_KINDS } from "@/lib/certificates";
+
+export interface PropertyCertificate extends CertificateRecord {
   landlord_id: string;
-  kind: string;
   reference: string | null;
   issued_on: string | null;
-  expires_on: string | null;
   document_path: string | null;
   notes: string | null;
-  created_at: string;
 }
 
 export type CertificateState = "valid" | "expiring" | "expired" | "no-expiry";
@@ -115,7 +92,14 @@ export async function openCertificate(path: string) {
   window.open(data.signedUrl, "_blank", "noopener");
 }
 
-function StateChip({ expires_on }: { expires_on: string | null }) {
+function StateChip({ expires_on, previous = false }: { expires_on: string | null; previous?: boolean }) {
+  if (previous) {
+    return (
+      <span className="inline-flex items-center rounded-full border border-border bg-surface-muted px-2.5 py-1 text-[11px] font-semibold text-muted-foreground">
+        Previous record
+      </span>
+    );
+  }
   const { state, days } = certificateState(expires_on);
   const map: Record<CertificateState, { cx: string; text: string }> = {
     valid: {
@@ -165,12 +149,15 @@ function AddCertificateForm({
   propertyId,
   landlordId,
   onDone,
+  applianceSuggestions,
 }: {
   propertyId: string;
   landlordId: string;
   onDone: () => void;
+  applianceSuggestions: string[];
 }) {
   const [kind, setKind] = useState<string>(CERTIFICATE_KINDS[0].key);
+  const [applianceLabel, setApplianceLabel] = useState("");
   const [reference, setReference] = useState("");
   const [issued, setIssued] = useState("");
   const [expires, setExpires] = useState("");
@@ -205,6 +192,7 @@ function AddCertificateForm({
         property_id: propertyId,
         landlord_id: landlordId,
         kind,
+        appliance_label: kind === "Gas Safety" ? applianceLabel.trim() || null : null,
         reference: reference.trim() || null,
         issued_on: issued || null,
         expires_on: expires || null,
@@ -216,6 +204,7 @@ function AddCertificateForm({
         description: "Your tenant can see it once a tenancy is agreed.",
       });
       setReference("");
+      setApplianceLabel("");
       setIssued("");
       setExpires("");
       setNotes("");
@@ -249,6 +238,26 @@ function AddCertificateForm({
             <span className="mt-1.5 block text-xs text-muted-foreground">{hint}</span>
           ) : null}
         </label>
+        {kind === "Gas Safety" ? (
+          <label className="block sm:col-span-2">
+            <Lbl>Appliance or flue</Lbl>
+            <input
+              list={`gas-appliances-${propertyId}`}
+              value={applianceLabel}
+              onChange={(e) => setApplianceLabel(e.target.value)}
+              placeholder="Optional — for example Boiler"
+              className={inputCx}
+            />
+            <datalist id={`gas-appliances-${propertyId}`}>
+              {applianceSuggestions.map((name) => (
+                <option key={name} value={name} />
+              ))}
+            </datalist>
+            <span className="mt-1.5 block text-xs text-muted-foreground">
+              If this home has more than one gas appliance or flue checked on different dates, name it so each keeps its own reminder.
+            </span>
+          </label>
+        ) : null}
         <label className="block">
           <Lbl>Reference number</Lbl>
           <input
@@ -275,6 +284,11 @@ function AddCertificateForm({
             onChange={(e) => setExpires(e.target.value)}
             className={inputCx}
           />
+          {kind === "Gas Safety" ? (
+            <span className="mt-1.5 block text-xs text-muted-foreground">
+              A check done in the two months before your deadline keeps the same renewal date: enter 12 months from the old deadline, not from the visit.
+            </span>
+          ) : null}
         </label>
         <label className="block">
           <Lbl>Document</Lbl>
@@ -313,10 +327,17 @@ function AddCertificateForm({
 export function CertificateRow({
   cert,
   onDelete,
+  previous = false,
 }: {
   cert: PropertyCertificate;
   onDelete?: () => void;
+  previous?: boolean;
 }) {
+  const [confirming, setConfirming] = useState(false);
+  const confirmation = cert.kind === "Gas Safety"
+    ? "Keep each gas safety record until two further checks have been done on that appliance or flue. If the appliance has been removed, keep it for two years from its last check."
+    : "Remove this record and its file? This cannot be undone.";
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border bg-surface p-4">
       <div className="min-w-0">
@@ -326,11 +347,12 @@ export function CertificateRow({
         </p>
         <p className="mt-1 text-xs text-muted-foreground">
           Issued {formatDate(cert.issued_on)}
+          {cert.appliance_label ? ` · ${cert.appliance_label}` : ""}
           {cert.reference ? ` · Ref ${cert.reference}` : ""}
           {cert.notes ? ` · ${cert.notes}` : ""}
         </p>
         <div className="mt-2">
-          <StateChip expires_on={cert.expires_on} />
+          <StateChip expires_on={cert.expires_on} previous={previous} />
         </div>
       </div>
       <div className="flex items-center gap-2">
@@ -348,7 +370,7 @@ export function CertificateRow({
         {onDelete ? (
           <button
             type="button"
-            onClick={onDelete}
+            onClick={() => setConfirming(true)}
             aria-label="Remove certificate"
             className="grid h-9 w-9 place-items-center rounded-full border border-border bg-surface text-red-600 transition hover:bg-red-50"
           >
@@ -356,6 +378,30 @@ export function CertificateRow({
           </button>
         ) : null}
       </div>
+      {confirming ? (
+        <div className="w-full rounded-sm border border-amber-300 bg-amber-50 p-3">
+          <p className="text-xs text-foreground">{confirmation}</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setConfirming(false)}
+              className="rounded-full border border-border bg-surface px-3.5 py-2 text-xs font-semibold transition hover:bg-secondary"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirming(false);
+                onDelete?.();
+              }}
+              className="rounded-full bg-red-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
+            >
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -372,13 +418,20 @@ export function CertificatesPanel({
   const { data, isPending } = usePropertyCertificates(propertyId);
   const [adding, setAdding] = useState(false);
   const certs = data ?? [];
+  const orderedCerts = orderCertificates(certs);
+  const currentIds = currentCertificateIds(certs);
+  const current = currentCertificates(certs);
+  const applianceSuggestions = Array.from(
+    new Set(
+      certs
+        .filter((c) => c.kind === "Gas Safety")
+        .map((c) => c.appliance_label?.trim() ?? "")
+        .filter((name) => name.length > 0),
+    ),
+  );
 
-  const missing = useMemo(
-    () =>
-      CERTIFICATE_KINDS.filter(
-        (k) => k.key !== "Other" && !certs.some((c) => c.kind === k.key),
-      ),
-    [certs],
+  const missing = CERTIFICATE_KINDS.filter(
+    (k) => k.key !== "Other" && !current.some((c) => c.kind === k.key),
   );
 
   const remove = useMutation({
@@ -428,6 +481,7 @@ export function CertificatesPanel({
           <AddCertificateForm
             propertyId={propertyId}
             landlordId={landlordId}
+            applianceSuggestions={applianceSuggestions}
             onDone={async () => {
               setAdding(false);
               await qc.invalidateQueries({ queryKey: certificatesQueryKey(propertyId) });
@@ -448,8 +502,13 @@ export function CertificatesPanel({
         </div>
       ) : (
         <div className="space-y-2.5">
-          {certs.map((c) => (
-            <CertificateRow key={c.id} cert={c} onDelete={() => remove.mutate(c)} />
+          {orderedCerts.map((c) => (
+            <CertificateRow
+              key={c.id}
+              cert={c}
+              previous={!currentIds.has(c.id)}
+              onDelete={() => remove.mutate(c)}
+            />
           ))}
         </div>
       )}
@@ -467,6 +526,8 @@ export function CertificatesPanel({
 export function TenantCertificatesPanel({ propertyId }: { propertyId: string }) {
   const { data, isPending } = usePropertyCertificates(propertyId);
   const certs = data ?? [];
+  const orderedCerts = orderCertificates(certs);
+  const currentIds = currentCertificateIds(certs);
 
   if (isPending) {
     return <div className="h-20 animate-pulse rounded-sm bg-surface-muted" />;
@@ -481,8 +542,8 @@ export function TenantCertificatesPanel({ propertyId }: { propertyId: string }) 
   }
   return (
     <div className="space-y-2.5">
-      {certs.map((c) => (
-        <CertificateRow key={c.id} cert={c} />
+      {orderedCerts.map((c) => (
+        <CertificateRow key={c.id} cert={c} previous={!currentIds.has(c.id)} />
       ))}
     </div>
   );
@@ -492,9 +553,10 @@ export function TenantCertificatesPanel({ propertyId }: { propertyId: string }) 
 export function CertificateSummary({ propertyId }: { propertyId: string }) {
   const { data } = usePropertyCertificates(propertyId);
   const certs = data ?? [];
-  if (certs.length === 0) return null;
-  const expired = certs.filter((c) => certificateState(c.expires_on).state === "expired").length;
-  const expiring = certs.filter((c) => certificateState(c.expires_on).state === "expiring").length;
+  const current = currentCertificates(certs);
+  if (current.length === 0) return null;
+  const expired = current.filter((c) => certificateState(c.expires_on).state === "expired").length;
+  const expiring = current.filter((c) => certificateState(c.expires_on).state === "expiring").length;
   const cx = expired
     ? "border-red-200 bg-red-50 text-red-700"
     : expiring
@@ -504,7 +566,7 @@ export function CertificateSummary({ propertyId }: { propertyId: string }) {
     ? `${expired} certificate${expired === 1 ? "" : "s"} expired`
     : expiring
       ? `${expiring} expiring soon`
-      : `${certs.length} certificate${certs.length === 1 ? "" : "s"} on file`;
+      : `${current.length} certificate${current.length === 1 ? "" : "s"} on file`;
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${cx}`}

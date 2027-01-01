@@ -12,6 +12,11 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { buildRentSchedule, type ScheduleReceipt } from "@/lib/rent-schedule";
 import { depositDeadlines } from "@/lib/deposit-deadlines";
+import {
+  certificateReminderLabel,
+  currentCertificates,
+  shouldWarnForCertificate,
+} from "@/lib/certificates";
 
 type Admin = typeof supabaseAdmin;
 
@@ -19,16 +24,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Deposit deadline warnings fire at these day counts, then daily once past. */
 const DEPOSIT_WARNING_DAYS = [14, 7, 3, 1];
-
-/** Certificates warn from 30 days out. */
-const CERTIFICATE_WARNING_DAYS = 30;
-
-const CERTIFICATE_LABELS: Record<string, string> = {
-  epc: "Energy Performance Certificate",
-  gas: "Gas Safety Certificate",
-  eicr: "Electrical Installation Condition Report",
-  alarms: "Smoke, heat and carbon monoxide alarm confirmation",
-};
 
 function todayUtc() {
   const now = new Date();
@@ -352,13 +347,13 @@ async function runRentAndDepositReminders(admin: Admin, runDate: string, out: Re
 
 async function runCertificateReminders(admin: Admin, runDate: string, out: ReminderOutcome) {
   const today = todayUtc();
-  const horizon = new Date(today.getTime() + CERTIFICATE_WARNING_DAYS * DAY_MS);
 
+  // Read every dated record, not just those inside the warning horizon: a
+  // newer certificate with a later expiry must supersede an older one first.
   const { data, error } = await admin
     .from("property_certificates")
-    .select("id, property_id, landlord_id, kind, expires_on, property_listings!inner(title)")
-    .not("expires_on", "is", null)
-    .lte("expires_on", isoDate(horizon));
+    .select("id, property_id, landlord_id, kind, expires_on, created_at, appliance_label, property_listings!inner(title)")
+    .not("expires_on", "is", null);
 
   if (error) {
     out.errors.push(`certificates: ${error.message}`);
@@ -370,11 +365,15 @@ async function runCertificateReminders(admin: Admin, runDate: string, out: Remin
     property_id: string;
     landlord_id: string;
     kind: string;
-    expires_on: string;
+    expires_on: string | null;
+    created_at: string;
+    appliance_label: string | null;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     property_listings: any;
   }[];
   if (rows.length === 0) return;
+
+  const currentIds = new Set(currentCertificates(rows).map((cert) => cert.id));
 
   // Current tenant per property, so they hear about expiries too.
   const { data: tenants } = await admin
@@ -392,17 +391,16 @@ async function runCertificateReminders(admin: Admin, runDate: string, out: Remin
   }
 
   for (const cert of rows) {
+    if (!currentIds.has(cert.id)) continue;
     const expiry = parseDay(cert.expires_on);
     if (!expiry) continue;
     const daysLeft = daysBetween(today, expiry);
-    const label = CERTIFICATE_LABELS[cert.kind] ?? cert.kind.toUpperCase();
+    const label = certificateReminderLabel(cert.kind);
     const propertyTitle = (cert.property_listings?.title as string) ?? "your property";
     const expired = daysLeft < 0;
 
-    // Warn at 30/14/7/3/1/0 days, then once a week after expiry.
-    const warnDays = [30, 14, 7, 3, 1, 0];
-    const shouldWarn = expired ? Math.abs(daysLeft) % 7 === 0 : warnDays.includes(daysLeft);
-    if (!shouldWarn) continue;
+    // Gas warns from 60 days; other kinds from 30. Both then warn weekly.
+    if (!shouldWarnForCertificate(cert.kind, daysLeft)) continue;
 
     await sendOnce(
       admin,

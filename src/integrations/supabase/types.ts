@@ -999,6 +999,7 @@ export type Database = {
       }
       property_certificates: {
         Row: {
+          appliance_label: string | null
           created_at: string
           document_path: string | null
           expires_on: string | null
@@ -1013,6 +1014,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          appliance_label?: string | null
           created_at?: string
           document_path?: string | null
           expires_on?: string | null
@@ -1026,6 +1028,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          appliance_label?: string | null
           created_at?: string
           document_path?: string | null
           expires_on?: string | null
