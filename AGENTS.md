@@ -35,3 +35,6 @@
 - Greetings and name mentions go through src/lib/display-name.ts so blank, whitespace or "undefined" names never render.
 
 - Analytics consent lives in src/lib/analytics-consent.ts on top of the template src/lib/consent.ts; PostHog and campaign tags start only on a stored "granted" (banner shown to every visitor, not region-based) so nothing tracks before Accept.
+- Founding status is derived, not stored: src/lib/founding.ts orders landlords by their first added home and pricing.functions.ts returns it in the billing snapshot, so the dashboard card and pricing panel can never disagree.
+- Public contact email and business identity live only in src/lib/site-info.ts; footers use LegalFooterLinks so Terms, Privacy and contact stay identical on every public page.
+- Tenancies from before RoostNI use catchUpItems (tenancy-completeness.ts) and the rent schedule's recordsFrom option, which only ever say "record missing" or "not recorded", never overdue, because past deadlines cannot be known.
