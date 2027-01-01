@@ -50,3 +50,4 @@
 - [ ] Privacy follow-up: remove the three old tenant fields from listings — waits for the owner to publish Build A.
 - [ ] Privacy Build B: Remove buttons in Passport editor and account-deletion file clean-up — waits for approval.
 - [ ] Orphaned files (13) — waits for separate approval.
+- [ ] Security: make phone numbers owner-only (remove the temporary read access on the phone field added in migration 0043) — waits for the owner to publish, because the live site still reads the phone the old way.

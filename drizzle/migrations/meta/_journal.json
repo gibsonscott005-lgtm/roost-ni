@@ -302,6 +302,13 @@
       "when": 1798772512439,
       "tag": "0042_security_hardening_records",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798772797589,
+      "tag": "0043_hold_phone_lock_until_publish",
+      "breakpoints": true
     }
   ]
 }
