@@ -6,6 +6,8 @@ import { BLOG_BASE, formatUkDate, readingMinutes } from "@/lib/blog";
 import { renderMarkdown } from "@/lib/markdown";
 import { BlogFooter, BlogHeader } from "@/components/blog-chrome";
 
+const registrationGuideSlug = "how-to-complete-landlord-registration-in-northern-ireland-in-2026";
+
 const articleQuery = (slug: string) =>
   queryOptions({ queryKey: ["blog", "article", slug], queryFn: () => getPublishedArticle({ data: { slug } }) });
 
@@ -18,8 +20,11 @@ export const Route = createFileRoute("/blog/$slug")({
   head: ({ params, loaderData: a }) => {
     if (!a) return { meta: [{ title: "Post unavailable | RoostNI" }, { name: "robots", content: "noindex" }] };
     const url = `${BLOG_BASE}/blog/${params.slug}`;
-    const title = a.meta_title || `${a.title} | RoostNI`;
-    const desc = a.meta_description || a.excerpt;
+    const isRegistrationGuide = params.slug === registrationGuideSlug;
+    const title = isRegistrationGuide ? "Landlord Registration NI: How to Register | RoostNI" : a.meta_title || `${a.title} | RoostNI`;
+    const desc = isRegistrationGuide
+      ? "Register as a landlord in Northern Ireland: what details to gather, how to apply through nidirect, and how to save your certificate and track renewal."
+      : a.meta_description || a.excerpt;
     return {
       meta: [
         { title },
@@ -120,6 +125,18 @@ function ArticlePage() {
               </p>
             ) : null}
           </header>
+          {slug === registrationGuideSlug ? (
+            <section aria-labelledby="registration-checklist" className="my-6 border-2 border-verified p-5">
+              <h2 id="registration-checklist" className="text-xl font-bold">How to register: your quick checklist</h2>
+              <ol className="mt-3 list-decimal space-y-2 pl-5">
+                <li>Gather your personal contact details and the addresses and details of the homes you let.</li>
+                <li>Complete the landlord registration application through nidirect. Check its current guidance and application fee before submitting.</li>
+                <li>Save your registration certificate and reference number, and make a note of your renewal date.</li>
+              </ol>
+              <p className="mt-4">Already have a tenant? Registration is one part of managing your tenancy. Use RoostNI to organise your home’s records and check what else needs attention.</p>
+              <Link to="/tenanted" className="mt-3 inline-block font-semibold text-verified underline">Manage an already-tenanted home</Link>
+            </section>
+          ) : null}
           <div className="text-base sm:text-lg" dangerouslySetInnerHTML={{ __html: renderMarkdown(a.content_markdown) }} />
           <p className="mt-10 border-t border-border pt-4 text-sm text-muted-foreground">
             General information, not legal advice. Check current guidance at nidirect.gov.uk.
