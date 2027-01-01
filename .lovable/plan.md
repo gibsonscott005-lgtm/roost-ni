@@ -1,70 +1,85 @@
-# Privacy fixes – corrected plan
+# Certificate fixes (Northern Ireland only)
 
-## Confirmed against the live project
-- tenant_passports has two landlord read rules: "Landlords read passports of accepted tenants" and "Landlords read passports shared with them" (any share not withdrawn). Both will be dropped.
-- id_document_number is not in the screening field list, so the server function never returned it. The only leak was direct table reads via those two rules. Confirmed.
-- No browser code reads another person's passport. The only browser read (dashboard home) reads the signed-in tenant's own row. Every landlord read already goes through server functions using the admin client after an ownership check (applicant inbox, ID/income/reference file openers). Dropping both rules breaks nothing found in code.
-- Tenants already have a storage delete rule on their own tenant-documents folder, so client-side file removal works. Confirmed.
-- Today the screening view also returns guarantor_name, id_document_path, income_document_path and reference_document_path (paths only, files stay gated). It returns no previous-landlord or guarantor contact details.
+Nothing is changed until you approve.
 
-## Build A – security
+## Has a false expiry alert already gone out?
 
-### 1. Passport read rules
-- Drop both landlord SELECT rules on tenant_passports. Tenant's own "manage" rule stays.
+No. Checked on the live data on 1 January 2027:
 
-### 2. Move existing-tenant details to an owner-only table
-New table property_tenancy_records (listing_id unique, landlord_id, existing_tenant_name, existing_tenant_email, existing_deposit_reference, timestamps), grants to authenticated/service_role only, RLS landlord_id = auth.uid() for all actions. Copy current values across in the same change, and update create_existing_tenancy (the only database function that touches these fields).
+- There are 0 certificate records of any kind, real or test.
+- The reminder log has 7 entries, all "tenancy records" reminders. None is a certificate reminder.
+- There are 0 "certificate expiring" or "certificate expired" notifications.
+- The email log (last 14 days only) shows 4 emails, none tied to a certificate reminder in the log.
 
-Files that read or write the three fields, all switched to the new table:
-- src/routes/_authenticated/dashboard.index.tsx (property cards, tenanted-home progress)
-- src/routes/_authenticated/landlord.manage-tenancy.tsx (tenant name fallback)
-- src/routes/_authenticated/dashboard.listing-edit.tsx ("Current tenant" line)
-- src/components/tenancy-records-panel.tsx (read, save, invite default email)
-- src/lib/tenancy-invite.functions.ts (invite email tenant name)
-- src/lib/reminders.server.ts (statutory reminder emails: tenant name/email)
-- create_existing_tenancy database function
-- src/lib/mcp/tools/get-listing.ts: replace select("*") with the explicit public column list used by search-listings (protects against any future private column too)
-Public listing pages, alerts and search-listings use explicit columns and are unaffected.
+Limit of this check: records belonging to accounts or listings that were deleted earlier are gone, so this proves nothing is recorded, not that nothing was ever sent.
 
-Then remove the three columns from property_listings (see disagreement below on timing).
+## What I found in the code
 
-### 3. Passport summary before formal application
-- Before formal_application_at: verified flags, ID status, employment status, APA willingness, first-time renter, and a server-calculated income cover ratio against that listing's rent. No exact income, no income_breakdown, no contact details, no guarantor name.
-- After formal application (and share still active): exact income figures and breakdown, plus previous-landlord names/emails/phones (both slots), tenancy dates and guarantor name/address/email/phone/employment.
-- New code: split getApplicantPassports into a per-share response built server-side (it currently returns one row per tenant, so it must be keyed by share to know which stage applies); compute cover server-side; add the contact fields to the post-formal select; update the applications page badge to use the returned ratio and show contacts only when present.
+- Every certificate record is treated on its own, so an old gas record keeps alerting after a new one is added. Confirmed in the reminder job, the chips, the summary count and the tenant notice.
+- The compliance bar on Manage Tenancy picks the most recently added record, not the one with the latest expiry. Same fault, third file (src/components/compliance-health-bar.tsx). I propose fixing it with the same rule.
+- The wrong electrical sentence appears in one place only (the certificate hint). The lease clause, tenancy summary and the two blog articles that mention electrical checks do not repeat it.
+- Reminder labels are keyed epc/gas/eicr/alarms, but records are stored as EPC, Gas Safety, Electrical, Alarms, so every lookup misses and falls back to capitals.
+- Delete happens on one click with no confirmation.
 
-## Build B – tidy-up
+## Plan
 
-### 4. Remove buttons in the Passport editor
-- ID: delete file, clear id_document_path, id_document_number, id_document_type, id_document_expiry, issuing_country, verified_full_name, verified_date_of_birth, identity_verified, id_status (back to unverified), id_verified_at, id_provider, id_session_id, id_failure_reason. ID number no longer required once removed.
-- Income file and reference file: delete file, clear the path.
-- Existing guard triggers on identity fields may refuse a tenant clearing verified values; if so, add a narrow exception that allows clearing (never setting) those fields.
+### 1. Superseded records
+One shared rule in a new small file (src/lib/certificates.ts), used by the reminder job, the chips, the summary count, the compliance bar and the tenant notice, so they cannot disagree.
 
-### 5. Account deletion
-- deleteAccount deletes the user's tenant-documents folder and the listing-photos of their listings before deleting the user.
-- The 13 orphaned files are not touched. Separate approval needed.
+- Records are grouped by property and certificate kind. The current record is the one with the latest expiry date. On a tie, the most recently added wins.
+- Only the current record can show "expiring" or "expired", be counted, or trigger a reminder or tenant notice.
+- Older records stay in the list under the current one, labelled "Previous record", with a plain grey chip and no alert.
+- Records with no expiry: they never alert (as now) and never replace a dated record. So if a renewal is added without a date, the older dated record keeps alerting. That is deliberate: it cannot hide a real expiry. If a kind has only undated records, the newest is current and the rest are "Previous record".
+- "Other": never superseded. Each "Other" record stands alone, because they can be unrelated things (oil tank, boiler service).
 
-## Proof after the build (live database)
-- pg_policies for tenant_passports and property_listings.
-- has_column_privilege for anon and authenticated on the three fields (after column removal this shows the columns no longer exist; on the new table anon has no access).
-- As a test landlord with a share: direct select on tenant_passports returns no rows; select on property_tenancy_records for another landlord's listing returns no rows; server function returns no income/contacts before formal application and returns them after. Test data deleted afterwards.
-- Unit tests for the stage rules and cover ratio.
+Gas with two appliances or flues on different dates: the latest-expiry rule alone would hide the earlier one. Proposal:
 
-## Credit estimate
-Build A
-- 1. Drop rules: 0.1–0.2
-- 2. New table, data copy, 7 code/function updates, MCP fix: 1.0–1.6
-- 3. Per-share summary, cover ratio, contact release, page update: 0.7–1.1
-- Tests and live proof for A: 0.5–0.8
-- Build A total: 2.3–3.7
+- Add an optional "Appliance or flue" box on gas records (for example "Boiler", "Living room fire"). Gas records are then grouped by property and appliance, so each appliance keeps its own current record and its own reminders.
+- Blank means "whole property". Names are matched ignoring capitals and spaces, and earlier names are offered as suggestions.
+- If names do not match, both records stay current and both alert. It errs towards an extra alert, never a hidden one.
+- Hint under the box: "If this home has more than one gas appliance or flue checked on different dates, name it so each keeps its own reminder."
+- This needs one new optional column on the certificates table (additive, nothing removed, safe for the live site before you publish).
 
-Build B
-- 4. Remove buttons (incl. possible guard exception): 0.4–0.7
-- 5. deleteAccount file clean-up: 0.2–0.3
-- Orphan clean-up (when approved): 0.1
-- Tests for B: 0.2–0.4
-- Build B total: 0.9–1.5
+### 2. Electrical hint
+Replace with your exact sentence. Source noted in the code as SR 2024/201. An approved electrical safety entry already exists in legal_facts; I will not touch it.
 
-## Where I disagree
-- Removing the three columns in the same pass: the live site still reads them until the new code is published, so removing them first would break the dashboard, records panel and reminder emails on roostni.co.uk. Proposal: copy data, switch code, revoke read access on those columns from anon and authenticated straight away (closes the leak immediately), then remove the columns in a second small step after you publish. Removing columns also needs your approval in the database permissions prompt.
-- Guarantor name is currently shown before formal application; this plan hides it until formal application to match your rule. Say if you want it kept.
+### 3. Gas warnings
+Gas: 60, 30, 14, 7, 3, 1, 0 days, then weekly. Other kinds stay at 30, 14, 7, 3, 1, 0, then weekly.
+
+### 4. Gas date hint
+Your exact sentence under "Expires on" when the kind is gas. No date calculation.
+
+### 5. Delete confirmation
+Clicking the bin opens a confirm step inside the row (Cancel / Remove). Gas records show your exact retention sentence. Other kinds show: "Remove this record and its file? This cannot be undone."
+
+### 6. Reminder labels
+Labels move to the shared file and are keyed by the stored kinds, with a test that every kind has a label. Proposed reminder labels: "Energy Performance Certificate", "Gas safety record", "Electrical safety report (EICR)", "Smoke, heat and carbon monoxide alarm record", "Other certificate".
+
+## Flags
+
+- SR 2026/178 (item 4) and the gas record retention rule (item 5) have no entry in legal_facts, and I have not checked them against legislation.gov.uk. I will use your wording exactly and cite the source in the code, but the weekly law checker will not watch them. Adding facts is your decision and is not in this build.
+- Tenants of an ended tenancy currently still get "expired" notices. Not in your list, so left alone unless you say otherwise.
+- The reminder body says "to keep the property compliant". Left unchanged.
+
+## Estimate (credits)
+
+Build
+- Shared rule, "Previous record" label, chips, summary, compliance bar, tenant view: 0.5 to 0.8
+- Gas appliance box and new column: 0.3 to 0.5
+- Reminder job (latest-only, gas 60 days, labels): 0.3 to 0.5
+- Hints (electrical, gas date) and delete confirmation: 0.2 to 0.3
+- Build total: 1.3 to 2.1
+
+Testing
+- New tests for the rule, warning days and labels, plus the full suite and typecheck once: 0.3 to 0.5
+- Optional: one on-screen check with a temporary landlord and test certificates, deleted afterwards: 0.4 to 0.7
+
+Without the gas appliance box (accepting that two-appliance homes would need the "Other" kind as a workaround): subtract 0.3 to 0.5.
+
+## Technical details
+
+- New: src/lib/certificates.ts (kinds, labels, currentCertificates(), warning days per kind), certificates.test.ts.
+- Changed: src/components/property-certificates.tsx, src/components/compliance-health-bar.tsx, src/lib/reminders.server.ts.
+- Migration: add nullable text column appliance_label to property_certificates. No policy changes.
+- Reminder query horizon rises to 60 days; superseded rows are filtered in code after grouping. Reminder log keys are unchanged.
+- Not verified until built: reminder emails on a real schedule; on-screen layout unless the optional check is approved.
