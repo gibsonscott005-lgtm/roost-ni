@@ -30,10 +30,13 @@ export default (env: { command: "build" | "serve"; mode: string }) => {
   vite: {
     envDir: rootDir,
     // Explicit allowlist: no private credentials enter the browser bundle.
-    // Production publishes may lack env files; fall back to the project's
-    // public (non-secret) Cloud URL and publishable key so the browser can connect.
+    // Every build (publish and preview alike) may lack env files, because
+    // .env is not committed; fall back to the project's public (non-secret)
+    // Cloud URL and publishable key so the browser can always connect.
+    // Without this a preview build throws on the first Cloud call in the
+    // browser and every page shows the error screen.
     define: resolvePublicCloudDefines(
-      env.command === "build" && env.mode === "production"
+      env.command === "build"
         ? {
             VITE_SUPABASE_URL: "https://vstujbraaeagtreohyvq.supabase.co",
             VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_LjlYlhNWjxwR-LzcwaAUiA_G0CeDL7v",
