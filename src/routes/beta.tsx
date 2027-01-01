@@ -104,7 +104,7 @@ function BetaPage() {
           <span>
             Want to look first?{" "}
             <Link to="/listings" className="font-medium text-foreground underline-offset-4 hover:underline">
-              Browse example listings
+              Get emailed when homes are listed
             </Link>
             .
           </span>

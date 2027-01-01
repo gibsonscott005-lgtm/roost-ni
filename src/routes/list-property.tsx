@@ -130,7 +130,7 @@ function ListPropertyPage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
       <main className="mx-auto w-full max-w-xl px-4 pb-24 pt-6 sm:pt-10">
-        <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+        <Link to="/" className="flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
           <ArrowLeft className="h-3.5 w-3.5" /> Back to home
         </Link>
         <span className="mt-5 inline-block -rotate-2 border-2 border-background bg-verified px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-verified-foreground shadow-raised">// Add a property</span>
@@ -140,8 +140,12 @@ function ListPropertyPage() {
         <p className="brutal-bubble brutal-bubble-paper mt-5 bg-paper px-4 py-3 text-sm font-semibold text-paper-foreground">
           Fill in the basics now. We'll only ask you to sign up when you publish. Your draft is saved on this device.
         </p>
-        <p className="mt-3 inline-flex items-center gap-1.5 border-2 border-background bg-verified px-3 py-1.5 text-xs font-bold text-verified-foreground shadow-raised">
-          <ShieldCheck className="h-3.5 w-3.5" /> {SHORT_LINES.noCommission} • {SHORT_LINES.billingOff}
+        {/* Sits clear of the speech-bubble tail above, and wraps as two lines on phones. */}
+        <p className="mt-8 flex items-start gap-2 border-2 border-verified px-3 py-2 text-xs font-bold text-verified">
+          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+          <span>
+            {SHORT_LINES.noCommission}. <span className="whitespace-nowrap">{SHORT_LINES.billingOff}.</span>
+          </span>
         </p>
 
         <section className="mt-5 space-y-4 rounded-sm border border-border bg-surface p-5 shadow-floating sm:p-6">
@@ -253,7 +257,7 @@ function ListPropertyPage() {
         </div>
         <p className="mt-4 text-center text-xs text-muted-foreground">
           Not sure you're compliant?{" "}
-          <Link to="/audit" className="font-medium text-verified hover:underline">Take the free 5-question check</Link>
+          <Link to="/audit" className="font-medium text-verified hover:underline">Take the two-minute compliance check</Link>
         </p>
       </main>
     </div>

@@ -353,7 +353,7 @@ function LandlordRegistrationGuide() {
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-[var(--color-primary-foreground)]/80">
             Our two-minute self-check covers registration plus the other main statutory duties —
-            deposit protection, safety certificates, notices and rent records. Five questions, your
+            deposit protection, safety certificates, notices and rent records. A few plain questions, your
             score straight away, no email or account needed.
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-3">

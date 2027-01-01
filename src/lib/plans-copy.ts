@@ -13,9 +13,20 @@ export const BILLING_NO_CARD = "Billing is not switched on yet. Nothing is charg
 export const FOUNDING_LINES = {
   who: `The first ${FOUNDING_LANDLORD_LIMIT} landlords to add a home get a founding place. A home that already has a tenant and is never advertised counts.`,
   price: `${FOUNDING_PLAN.introMonths === 1 ? "One month" : `${FOUNDING_PLAN.introMonths} months`} free, then ${formatGBP(FOUNDING_PLAN.firstHomePence)} a month for your first home and ${formatGBP(FOUNDING_PLAN.extraHomePence)} for each extra home, never more than ${formatGBP(FOUNDING_PLAN.capPence)} a month. That price is locked for ${FOUNDING_PLAN.lockMonths} months.`,
+  /** Shown while founding places are still available. No number of places left is shown. */
+  open: "Founding places open",
+  /** One-home framing first: most landlords here rent out a single home. */
+  oneHome: `One home: ${FOUNDING_PLAN.introMonths === 1 ? "one month" : `${FOUNDING_PLAN.introMonths} months`} free, then ${formatGBP(FOUNDING_PLAN.firstHomePence)} a month. That price is locked for ${FOUNDING_PLAN.lockMonths} months.`,
+  moreHomes: `More than one home: ${formatGBP(FOUNDING_PLAN.extraHomePence)} a month for each extra home, never more than ${formatGBP(FOUNDING_PLAN.capPence)} a month in total.`,
   freeMonth: "The free month does not run down while billing is off. It starts on the day billing starts.",
   held: "You have a founding place.",
   full: `All ${FOUNDING_LANDLORD_LIMIT} founding places are taken, so the standard price applies: ${formatGBP(STANDARD_PLAN.firstHomePence)} a month for your first home and ${formatGBP(STANDARD_PLAN.extraHomePence)} for each extra home, never more than ${formatGBP(STANDARD_PLAN.capPence)} a month.`,
+} as const;
+
+/** Standard price, one-home framing first. */
+export const STANDARD_LINES = {
+  oneHome: `One home: ${formatGBP(STANDARD_PLAN.firstHomePence)} a month.`,
+  moreHomes: `More than one home: ${formatGBP(STANDARD_PLAN.extraHomePence)} a month for each extra home, never more than ${formatGBP(STANDARD_PLAN.capPence)} a month in total.`,
 } as const;
 
 export const STATUTORY_NOTE = "Statutory tools stay open to everyone.";

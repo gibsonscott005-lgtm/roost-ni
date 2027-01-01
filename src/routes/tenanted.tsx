@@ -122,11 +122,12 @@ function TenantedPage() {
       </section>
 
       <section className="mt-12 border-2 border-verified p-5 sm:p-6">
-        <p className="font-mono text-xs font-bold uppercase tracking-wider text-verified">// What it costs</p>
+        <p className="font-mono text-xs font-bold uppercase tracking-wider text-verified">// {FOUNDING_LINES.open}</p>
         <p className="mt-3 text-lg font-extrabold leading-snug">{FOUNDING_LINES.who}</p>
-        <p className="mt-2 leading-relaxed">{FOUNDING_LINES.price}</p>
+        <p className="mt-2 font-bold leading-relaxed">{FOUNDING_LINES.oneHome}</p>
         <p className="mt-2 leading-relaxed">{FOUNDING_LINES.freeMonth}</p>
         <p className="mt-3 font-bold">{BILLING_NO_CARD}</p>
+        <p className="mt-2 text-sm text-muted-foreground">{FOUNDING_LINES.moreHomes}</p>
         <p className="mt-2 text-sm text-muted-foreground">
           {SHORT_LINES.noCommissionSentence} {STATUTORY_NOTE}{" "}
           <Link to="/how-roostni-is-funded" className="underline underline-offset-2">How RoostNI is funded</Link>

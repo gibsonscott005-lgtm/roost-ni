@@ -139,6 +139,7 @@ export type Database = {
           id: string
           property_count: string | null
           score: number
+          updates_consent_at: string | null
           utm: NonNullable<Json>
         }
         ComputedFields: never
@@ -152,6 +153,7 @@ export type Database = {
           id?: string
           property_count?: string | null
           score: number
+          updates_consent_at?: string | null
           utm?: NonNullable<Json>
         }
         Update: {
@@ -164,6 +166,7 @@ export type Database = {
           id?: string
           property_count?: string | null
           score?: number
+          updates_consent_at?: string | null
           utm?: NonNullable<Json>
         }
         Relationships: []

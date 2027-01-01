@@ -11,7 +11,7 @@ import {
   paymentsActive,
   planSummary,
 } from "@/lib/pricing";
-import { BILLING_NO_CARD, FOUNDING_LINES, SHORT_LINES } from "@/lib/plans-copy";
+import { BILLING_NO_CARD, FOUNDING_LINES, SHORT_LINES, STANDARD_LINES } from "@/lib/plans-copy";
 
 const FALLBACK: BillingSnapshot = { config: DEFAULT_BILLING_CONFIG, propertyCount: 0, founding: "full" };
 
@@ -71,8 +71,9 @@ export function FoundingStatusCard({ className = "" }: { className?: string }) {
         {founding ? FOUNDING_LINES.held : "Founding places are full."}
       </p>
       <p className="mt-1 text-sm text-muted-foreground">
-        {founding ? `${FOUNDING_LINES.price} ${FOUNDING_LINES.freeMonth}` : FOUNDING_LINES.full}
+        {founding ? `${FOUNDING_LINES.oneHome} ${FOUNDING_LINES.freeMonth}` : FOUNDING_LINES.full}
       </p>
+      {founding ? <p className="mt-1 text-xs text-muted-foreground">{FOUNDING_LINES.moreHomes}</p> : null}
       {active ? null : <p className="mt-2 text-xs font-semibold text-foreground">{BILLING_NO_CARD}</p>}
     </section>
   );
@@ -118,7 +119,7 @@ export function PricingBreakdown({
         {founding ? (
           <Row
             label="Founding landlord monthly price"
-            note={`${snapshot.founding === "founding" ? FOUNDING_LINES.held : "A founding place is open to you when you add this home."} ${FOUNDING_LINES.price} ${FOUNDING_LINES.freeMonth}`}
+            note={`${snapshot.founding === "founding" ? FOUNDING_LINES.held : "A founding place is open to you when you add this home."} ${priced <= 1 ? FOUNDING_LINES.oneHome : FOUNDING_LINES.price} ${FOUNDING_LINES.freeMonth}`}
             value={formatGBP(monthlyPence(priced, FOUNDING_PLAN))}
           />
         ) : null}
@@ -126,14 +127,19 @@ export function PricingBreakdown({
           label={founding ? "Standard monthly price, for comparison" : "Standard monthly price"}
           note={
             founding
-              ? `${planSummary(STANDARD_PLAN)}. You pay the founding price instead.`
-              : `${isPending ? "" : "Founding places are full. "}${planSummary(STANDARD_PLAN)}. Every tool is included.`
+              ? `${priced <= 1 ? STANDARD_LINES.oneHome : `${planSummary(STANDARD_PLAN)}.`} You pay the founding price instead.`
+              : `${isPending ? "" : "Founding places are full. "}${priced <= 1 ? STANDARD_LINES.oneHome : `${planSummary(STANDARD_PLAN)}.`} Every tool is included.`
           }
           value={formatGBP(monthlyPence(priced, STANDARD_PLAN))}
         />
         <Row label="Tenants" note={SHORT_LINES.noCommission} value={SHORT_LINES.tenantsNeverPay} />
       </div>
 
+      {priced <= 1 ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {founding ? FOUNDING_LINES.moreHomes : STANDARD_LINES.moreHomes}
+        </p>
+      ) : null}
       {active ? null : <SimulatedBillingNotice className="mt-3" />}
     </section>
   );

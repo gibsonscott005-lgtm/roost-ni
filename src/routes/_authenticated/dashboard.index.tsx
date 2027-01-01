@@ -1244,7 +1244,7 @@ function LandlordOnboarding({ listings, onAdd }: { listings: Listing[]; onAdd: (
         <Step
           n={3}
           title="Run Tenancy Compliance Check & Certificates"
-          body="Five quick questions on registration, deposits, notices and safety. Then log your EPC, gas and electrical certificates."
+          body="A few plain questions on registration, deposits, notices and safety. Then log your EPC, gas and electrical certificates."
           done={stepDone[2]}
         >
           <Link
@@ -1395,7 +1395,7 @@ function MyProperties({
                       ) : l.occupancy_status === "tenanted" ? (
                         <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-[#1d4ed8]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#1d4ed8]">
                           <Building2 className="h-3 w-3 shrink-0" />
-                          Tenanted · off market
+                          Private — not advertised
                         </span>
                       ) : l.is_published ? (
                         <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-verified-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-verified">

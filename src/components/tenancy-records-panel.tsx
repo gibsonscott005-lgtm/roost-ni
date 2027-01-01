@@ -8,6 +8,7 @@ import { TENANCY_RECORD_EMBED, withTenancyRecord } from "@/lib/tenancy-record";
 import {
   COMPLETION_TARGET_DAYS,
   catchUpItems,
+  completionTargetDate,
   daysSinceAdded,
   tenancyChecklist,
 } from "@/lib/tenancy-completeness";
@@ -250,7 +251,7 @@ export function TenancyRecordsPanel({ shareId }: { shareId: string }) {
       <p className="mt-2 text-xs text-muted-foreground">
         {complete
           ? "All records in place. RoostNI will stop reminding you."
-          : `RoostNI helps you stay on top of your legal duties. Aim to finish within ${COMPLETION_TARGET_DAYS} days${daysLeft > 0 ? ` (${daysLeft} left)` : ""}. This is RoostNI's target, not a legal deadline, and every tool stays open while you finish.`}
+          : `RoostNI helps you stay on top of your legal duties. Aim to finish ${row.listing ? `by ${completionTargetDate(row.listing.created_at)}` : `within ${COMPLETION_TARGET_DAYS} days`}${daysLeft > 0 ? ` (${daysLeft} ${daysLeft === 1 ? "day" : "days"} left)` : ""}. This is RoostNI's target, not a legal deadline, and every tool stays open while you finish.`}
       </p>
       <ul className="mt-4 grid gap-3" aria-label="Catch-up checklist">
         {catchUp.map((item) => (

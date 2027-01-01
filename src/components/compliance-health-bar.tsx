@@ -70,13 +70,13 @@ export function ComplianceHealthBar({
   } else if (tinAcknowledgedAt) {
     tin = { key: "TIN", label: "Tenancy Information Notice", state: "ok", detail: "Issued & acknowledged" };
   } else if (startDate) {
-    const days = Math.ceil(
-      (new Date(`${startDate}T00:00:00`).getTime() + 28 * 864e5 - Date.now()) / 864e5,
-    );
+    const dueMs = new Date(`${startDate}T00:00:00`).getTime() + 28 * 864e5;
+    const days = Math.ceil((dueMs - Date.now()) / 864e5);
+    const dueOn = new Date(dueMs).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
     tin =
       days < 0
         ? { key: "TIN", label: "Tenancy Information Notice", state: "bad", detail: "28-day deadline passed" }
-        : { key: "TIN", label: "Tenancy Information Notice", state: "warn", detail: `${days} days left to issue` };
+        : { key: "TIN", label: "Tenancy Information Notice", state: "warn", detail: `Due by ${dueOn} (${days} ${days === 1 ? "day" : "days"} left)` };
   } else {
     tin = { key: "TIN", label: "Tenancy Information Notice", state: "warn", detail: "Due within 28 days of start" };
   }

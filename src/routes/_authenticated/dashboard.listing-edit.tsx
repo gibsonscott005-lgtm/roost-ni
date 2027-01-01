@@ -303,8 +303,8 @@ function EditListingPage() {
             {listing.occupancy_status === "tenanted" ? (
               <div className="space-y-3">
                 <p className="text-sm text-foreground">
-                  <span className="font-semibold">Tenanted · off market.</span> This property is
-                  private to you and never appears on the public listings.
+                  <span className="font-semibold">Private — not advertised.</span> This home has a
+                  tenant, is private to you and never appears on the public listings.
                   {listing.existing_tenant_name ? ` Current tenant: ${listing.existing_tenant_name}.` : ""}
                 </p>
                 <button

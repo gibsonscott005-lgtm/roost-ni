@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { Mail, Lock, ShieldCheck, Building2, IdCard, Home, ArrowLeft, User } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { posthog } from "@/integrations/posthog/client";
-import { sendWelcomeEmail } from "@/lib/welcome-email.functions";
+import { ensureWelcomeEmailWithin } from "@/lib/welcome-email-client";
 
 export const Route = createFileRoute("/auth")({
   staticData: { sitemap: false },
@@ -322,7 +322,8 @@ function AuthPage() {
     // Initial session check (handles email-confirmation redirects landing here)
     supabase.auth.getSession().then(({ data }) => {
       if (data.session?.user) {
-        void routeByAccountType(data.session.user.id);
+        const id = data.session.user.id;
+        void ensureWelcomeEmailWithin(id).then(() => routeByAccountType(id));
       }
     });
 
@@ -336,9 +337,9 @@ function AuthPage() {
       if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.user) {
         // Defer to avoid deadlocking the auth callback
         setTimeout(() => {
-          // Signed-in only, deduped server-side — never blocks sign-in.
-          sendWelcomeEmail().catch(() => {});
-          void routeByAccountType(session.user.id);
+          // Finish the welcome email call before leaving the page: a full-page
+          // redirect used to cut it off half-way. Capped so sign-in never hangs.
+          void ensureWelcomeEmailWithin(session.user.id).then(() => routeByAccountType(session.user.id));
         }, 0);
       }
     });
@@ -828,7 +829,7 @@ function AuthPage() {
 
           <div className="mt-4 flex items-center gap-2 rounded-xl bg-surface-muted px-3 py-2.5 text-xs text-muted-foreground">
             <ShieldCheck className="h-3.5 w-3.5 text-verified" />
-            {SHORT_LINES.noCommission} · {SHORT_LINES.tenantsNeverPay} · Encrypted at rest · GDPR compliant
+            {SHORT_LINES.noCommission} · {SHORT_LINES.tenantsNeverPay} · Encrypted at rest
           </div>
 
           {mode === "reset" ? null : (

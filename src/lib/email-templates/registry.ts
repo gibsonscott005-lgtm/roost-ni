@@ -7,6 +7,7 @@ import { template as listingPublishedTemplate } from './listing-published'
 import { template as setupHelpRequestedTemplate } from './setup-help-requested'
 import { template as listingAlertSubscriberTemplate } from './listing-alert-subscriber'
 import { template as tenancyInviteTemplate } from './tenancy-invite'
+import { template as auditResultTemplate } from './audit-result'
 
 export interface TemplateEntry {
   component: ComponentType<any>
@@ -30,4 +31,5 @@ export const TEMPLATES: Record<string, TemplateEntry> = {
   'setup-help-requested': setupHelpRequestedTemplate,
   'listing-alert-subscriber': listingAlertSubscriberTemplate,
   'tenancy-invite': tenancyInviteTemplate,
+  'audit-result': auditResultTemplate,
 }

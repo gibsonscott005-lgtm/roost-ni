@@ -1,5 +1,6 @@
 import { CookieSettingsLink } from "@/components/cookie-consent";
-import { APPROVED_LINE, BILLING_NOTE, BILLING_NO_CARD, FOUNDING_LINES, SHORT_LINES } from "@/lib/plans-copy";
+import { APPROVED_LINE, BILLING_NOTE, BILLING_NO_CARD, FOUNDING_LINES, SHORT_LINES, STANDARD_LINES } from "@/lib/plans-copy";
+import { countRealPublishedHomes } from "@/lib/real-homes";
 import { LegalFooterLinks } from "@/components/site-footer";
 import { STANDARD_PLAN, FOUNDING_PLAN, formatGBP } from "@/lib/pricing";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -69,6 +70,8 @@ export const Route = createFileRoute("/")({
       },
     ],
   }),
+  // Browse leads again by itself once a real home is advertised.
+  loader: async () => ({ realHomes: await countRealPublishedHomes() }),
   component: HomePage,
 });
 
@@ -76,6 +79,7 @@ const TICKER = SHORT_LINES.ticker;
 
 function HomePage() {
   const track = (target: string) => posthog.capture("home_cta_click", { target });
+  const browseLive = Route.useLoaderData().realHomes > 0;
   return (
     <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
       <div className="overflow-hidden border-b-2 border-foreground bg-verified py-2 text-verified-foreground">
@@ -94,10 +98,11 @@ function HomePage() {
             </span>
           </Link>
           <nav className="flex items-center gap-4 font-mono text-sm font-bold uppercase">
-            <Link to="/listings" className="text-muted-foreground hover:text-foreground">Browse</Link>
+            {browseLive ? <Link to="/listings" className="text-muted-foreground hover:text-foreground">Browse</Link> : null}
             <Link to="/blog" className="text-muted-foreground hover:text-foreground">Blog</Link>
             <Link to="/list-property" onClick={() => track("header_list")} className="hidden text-muted-foreground hover:text-foreground sm:inline">List</Link>
             <Link to="/help" className="hidden text-muted-foreground hover:text-foreground sm:inline">Help</Link>
+            {browseLive ? null : <Link to="/listings" className="hidden text-muted-foreground hover:text-foreground md:inline">Home alerts</Link>}
             <Link to="/auth" search={{ mode: "login" }} className="whitespace-nowrap border-2 border-foreground px-3 py-1.5 hover:bg-foreground hover:text-background">
               Sign in
             </Link>
@@ -159,10 +164,14 @@ function HomePage() {
           />
           <AudienceCard
             n="02 / Tenants"
-            title="How do I find a place to rent in NI without agent fees?"
-            body="Cut out the WhatsApp chaos. Browse direct NI homes and apply with one Tenant Passport."
+            title={browseLive ? "How do I find a place to rent in NI without agent fees?" : "Get emailed when homes are listed in your area."}
+            body={
+              browseLive
+                ? "Cut out the WhatsApp chaos. Browse direct NI homes and apply with one Tenant Passport."
+                : "Homes here are listed direct by NI landlords. Leave your email and area, then apply with one Tenant Passport. Never any fees for tenants."
+            }
             to="/listings"
-            onClick={() => track("tenant_browse")}
+            onClick={() => track(browseLive ? "tenant_browse" : "tenant_alerts")}
             tone="paper"
           />
           <AudienceCard
@@ -180,11 +189,13 @@ function HomePage() {
           onClick={() => track("founding_banner")}
           className="mb-12 block border-2 border-verified p-5 transition hover:bg-verified/10 sm:p-6"
         >
-          <p className="font-mono text-xs font-bold uppercase tracking-wider text-verified">// Founding landlords</p>
+          <p className="font-mono text-xs font-bold uppercase tracking-wider text-verified">// {FOUNDING_LINES.open}</p>
           <p className="mt-2 text-lg font-extrabold leading-snug sm:text-xl">{FOUNDING_LINES.who}</p>
-          <p className="mt-2 text-sm leading-relaxed">
-            {FOUNDING_LINES.price} {FOUNDING_LINES.freeMonth} {BILLING_NO_CARD}
+          <p className="mt-2 font-bold leading-relaxed">{FOUNDING_LINES.oneHome}</p>
+          <p className="mt-1 text-sm leading-relaxed">
+            {FOUNDING_LINES.freeMonth} {BILLING_NO_CARD}
           </p>
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{FOUNDING_LINES.moreHomes}</p>
           <p className="mt-3 inline-flex items-center gap-2 font-bold underline underline-offset-4">
             Add my tenanted home <ArrowRight className="h-4 w-4" />
           </p>
@@ -258,7 +269,21 @@ function HomePage() {
               {APPROVED_LINE}
             </p>
           </div>
-          <div className="mt-6 overflow-x-auto">
+          <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="border-2 border-verified p-5">
+              <p className="font-mono text-xs font-bold uppercase tracking-wider text-verified">{FOUNDING_LINES.open}</p>
+              <p className="mt-2 text-lg font-extrabold leading-snug">{FOUNDING_LINES.oneHome}</p>
+            </div>
+            <div className="border-2 border-foreground p-5">
+              <p className="font-mono text-xs font-bold uppercase tracking-wider text-muted-foreground">{STANDARD_PLAN.name}</p>
+              <p className="mt-2 text-lg font-extrabold leading-snug">{STANDARD_LINES.oneHome}</p>
+            </div>
+          </div>
+          <details className="mt-4 border-2 border-border p-4">
+            <summary className="cursor-pointer font-bold">More than one home?</summary>
+            <p className="mt-3 text-sm">Founding: {FOUNDING_LINES.moreHomes}</p>
+            <p className="mt-1 text-sm">{STANDARD_PLAN.name}: {STANDARD_LINES.moreHomes}</p>
+          <div className="mt-4 overflow-x-auto">
             <table className="w-full border-2 border-foreground text-left">
               <thead className="bg-foreground text-background font-mono text-xs uppercase">
                 <tr>
@@ -282,8 +307,9 @@ function HomePage() {
               </tbody>
             </table>
           </div>
+          </details>
           <p className="mt-4 text-sm font-semibold">
-            {FOUNDING_LINES.who} {FOUNDING_LINES.price} {FOUNDING_LINES.freeMonth}
+            {FOUNDING_LINES.who} {FOUNDING_LINES.freeMonth}
           </p>
           <p className="mt-2 text-sm text-muted-foreground">{SHORT_LINES.noCommissionSentence} {BILLING_NO_CARD}</p>
         </section>

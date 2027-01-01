@@ -54,6 +54,13 @@ export function daysSinceAdded(addedAt: string | Date, now: Date = new Date()): 
   return Math.floor((b - a) / DAY_MS);
 }
 
+/** The calendar date of RoostNI's own completion target (not a legal deadline). */
+export function completionTargetDate(addedAt: string | Date): string {
+  const start = new Date(addedAt);
+  const d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()) + COMPLETION_TARGET_DAYS * DAY_MS);
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 /** Reminder on days 3, 7 and 10, then every 7 days after day 10, until complete. */
 export function isReminderDay(day: number): boolean {
   if ((REMINDER_DAYS as readonly number[]).includes(day)) return true;

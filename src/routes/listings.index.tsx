@@ -26,6 +26,7 @@ import { getListingCoverUrls } from "@/lib/listing-photos.functions";
 import { supabase } from "@/integrations/supabase/client";
 import { subscribeToListingAlerts } from "@/lib/listing-alerts.functions";
 import { posthog } from "@/integrations/posthog/client";
+import { isTestListing } from "@/lib/listing-alert-match";
 import {
   FURNISHED_OPTIONS,
   PROPERTY_TYPES,
@@ -59,7 +60,7 @@ export const Route = createFileRoute("/listings/")({
     const { data } = await supabase
       .from("property_listings")
       .select(
-        "id, title, monthly_rent, address, location, heating_type, enforce_empty_in_full_out, status, photo_urls, property_type, bedrooms, bathrooms, furnished, available_from, bills_included, parking",
+        "id, title, monthly_rent, address, location, heating_type, enforce_empty_in_full_out, status, photo_urls, property_type, bedrooms, bathrooms, furnished, available_from, bills_included, parking, is_test",
       )
       .eq("is_published", true)
       .order("created_at", { ascending: false });
@@ -109,6 +110,7 @@ interface Listing {
   available_from: string | null;
   bills_included: string[] | null;
   parking: string | null;
+  is_test?: boolean | null;
 }
 
 const HEATING_FILTERS = ["Any", "Oil", "LPG", "Gas", "Electric"] as const;
@@ -123,7 +125,13 @@ const SORTS: { key: SortKey; label: string }[] = [
 ];
 
 function ListingsIndexPage() {
-  const { rows, covers } = Route.useLoaderData();
+  const { rows: allRows, covers } = Route.useLoaderData();
+  // Test and example listings are never shown as homes to rent. While there are
+  // no real homes the page leads with alerts; Browse returns by itself once a
+  // landlord publishes a real home.
+  const rows = useMemo(() => allRows.filter((l) => !isTestListing(l)), [allRows]);
+  const examples = useMemo(() => allRows.filter((l) => isTestListing(l)), [allRows]);
+  const hasReal = rows.length > 0;
   const [query, setQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [maxRent, setMaxRent] = useState("");
@@ -239,28 +247,35 @@ function ListingsIndexPage() {
       <main className="mx-auto w-full max-w-5xl px-4 pb-24 pt-6 sm:px-6 sm:pt-10">
         <ViewSwitcher />
 
-        <div className="mb-6">
-          <span className="inline-block -rotate-2 border-2 border-background bg-verified px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-verified-foreground shadow-raised">
-            // Browse properties
-          </span>
-          <h1 className="mt-5 font-display text-4xl font-extrabold leading-[0.95] tracking-tight sm:text-6xl">
-            Direct rentals across Northern Ireland<span className="text-verified">.</span>
-          </h1>
-          <p className="mt-4 max-w-2xl text-base text-muted-foreground">
-            Homes to rent across Northern Ireland, listed by the landlord. Each listing shows the monthly rent, bedrooms, heating and photos, and you deal with the landlord directly.
-          </p>
-          <div className="mt-5 flex flex-wrap items-stretch gap-3">
-            <div className="brutal-bubble bg-verified text-verified-foreground max-w-xs px-4 py-3 font-display text-lg font-extrabold">
-              Example listings
-            </div>
-            <div className="brutal-bubble brutal-bubble-paper bg-paper text-paper-foreground mt-3 max-w-sm px-4 py-3 text-sm font-semibold">
-              These are example listings while our first landlords join. Real listings appear here as landlords publish them, and you deal with the landlord directly.
-            </div>
+        {hasReal ? (
+          <div className="mb-6">
+            <span className="inline-block -rotate-2 border-2 border-background bg-verified px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-verified-foreground shadow-raised">
+              // Browse properties
+            </span>
+            <h1 className="mt-5 font-display text-4xl font-extrabold leading-[0.95] tracking-tight sm:text-6xl">
+              Direct rentals across Northern Ireland<span className="text-verified">.</span>
+            </h1>
+            <p className="mt-4 max-w-2xl text-base text-muted-foreground">
+              Homes to rent across Northern Ireland, listed by the landlord. Each listing shows the monthly rent, bedrooms, heating and photos, and you deal with the landlord directly.
+            </p>
           </div>
-        </div>
+        ) : (
+          <div className="mb-6">
+            <span className="inline-block -rotate-2 border-2 border-background bg-verified px-3 py-1 font-mono text-xs font-bold uppercase tracking-widest text-verified-foreground shadow-raised">
+              // Home alerts
+            </span>
+            <h1 className="mt-5 font-display text-4xl font-extrabold leading-[0.95] tracking-tight sm:text-6xl">
+              Get emailed when homes are listed in your area<span className="text-verified">.</span>
+            </h1>
+            <p className="mt-4 max-w-2xl text-base text-muted-foreground">
+              No homes are listed on RoostNI yet. Our first landlords are joining now. When one lists a home, it appears here and you deal with the landlord directly. Never any fees for tenants.
+            </p>
+          </div>
+        )}
 
-        <ListingAlertSignup />
+        <ListingAlertSignup lead={!hasReal} />
 
+        {hasReal ? (
         <div className="mb-6 border-2 border-border bg-surface p-2 shadow-raised">
           <div className="flex items-center gap-2">
             <Search className="ml-2 h-4 w-4 shrink-0 text-muted-foreground" />
@@ -429,15 +444,6 @@ function ListingsIndexPage() {
           ) : null}
         </div>
 
-        {rows.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-border bg-surface p-10 text-center">
-            <p className="font-display text-base font-semibold tracking-tight">
-              No listings yet
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              When NI landlords publish compliant listings, they'll appear here.
-            </p>
-          </div>
         ) : null}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -445,6 +451,23 @@ function ListingsIndexPage() {
             <ListingCard key={l.id} listing={l} coverUrl={covers[l.id]} />
           ))}
         </div>
+
+        {!hasReal && examples.length > 0 ? (
+          <details className="mt-10 border-2 border-border p-4">
+            <summary className="cursor-pointer text-sm font-bold">
+              See what a listing will look like ({examples.length} examples, not real homes)
+            </summary>
+            <p className="mt-3 text-sm text-muted-foreground">
+              These are made-up examples that show the layout of a listing. They are not real
+              homes, they are not available to rent and you cannot apply for them.
+            </p>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {examples.map((l) => (
+                <ListingCard key={l.id} listing={l} coverUrl={covers[l.id]} example />
+              ))}
+            </div>
+          </details>
+        ) : null}
 
         {rows.length > 0 && filtered.length === 0 ? (
           <EmptySearchAlert
@@ -458,9 +481,10 @@ function ListingsIndexPage() {
   );
 }
 
-function ListingAlertSignup() {
+function ListingAlertSignup({ lead }: { lead: boolean }) {
   const subscribe = useServerFn(subscribeToListingAlerts);
   const [email, setEmail] = useState("");
+  const [area, setArea] = useState("");
   const [state, setState] = useState<"idle" | "saving" | "done">("idle");
 
   const submit = async (e: FormEvent) => {
@@ -473,8 +497,9 @@ function ListingAlertSignup() {
     setState("saving");
     try {
       const utm = getEventContext() as Record<string, string>;
-      await subscribe({ data: { email: trimmed, utm } });
-      posthog.capture("listing_alert_signup", { page: "/listings", ...utm });
+      const wanted = area.trim();
+      await subscribe({ data: { email: trimmed, utm, ...(wanted ? { alert: { area: wanted } } : {}) } });
+      posthog.capture("listing_alert_signup", { page: "/listings", has_area: !!wanted, lead, ...utm });
       setState("done");
     } catch {
       setState("idle");
@@ -491,7 +516,7 @@ function ListingAlertSignup() {
         <div>
           <p className="text-sm font-semibold text-foreground">You're on the list.</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            We'll email {email.trim()} the moment a new NI home is published on RoostNI.
+            We'll email {email.trim()} when a home is listed {area.trim() ? `in ${area.trim()}` : "in Northern Ireland"}. At most one email a day, and every alert has an unsubscribe link.
           </p>
         </div>
       </div>
@@ -499,22 +524,32 @@ function ListingAlertSignup() {
   }
 
   return (
-    <div className="mb-6 rounded-2xl border border-border bg-surface p-4 shadow-resting sm:p-5">
+    <div className={`mb-6 p-4 shadow-resting sm:p-5 ${lead ? "border-2 border-verified bg-surface" : "rounded-2xl border border-border bg-surface"}`}>
       <div className="flex items-start gap-3">
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-verified-soft/70 text-verified">
           <BellRing className="h-4 w-4" />
         </span>
         <div className="min-w-0">
           <p className="text-sm font-semibold text-foreground">
-            Be first to hear about new homes
+            {lead ? "Tell us where you want to live" : "Get emailed when homes are listed in your area"}
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            New NI listings appear as landlords publish them. Leave your email and we'll
-            let you know the moment one goes live — no account needed, nothing else sent.
+            Leave your email and the area you want. We email you when a landlord lists a home
+            there: at most one email a day, no account needed, nothing else sent, and you can
+            unsubscribe from any alert.
           </p>
         </div>
       </div>
       <form onSubmit={submit} className="mt-3 flex flex-col gap-2 sm:flex-row">
+        <input
+          type="text"
+          value={area}
+          onChange={(e) => setArea(e.target.value)}
+          placeholder="Area or town, e.g. Lisburn"
+          aria-label="Area or town (optional)"
+          maxLength={120}
+          className="h-11 w-full rounded-xl border border-border bg-surface px-3 text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus:ring-2 focus:ring-verified/20 sm:w-52"
+        />
         <div className="relative flex-1">
           <Mail className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
@@ -524,16 +559,17 @@ function ListingAlertSignup() {
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
             autoComplete="email"
-            className="h-10 w-full rounded-xl border border-border bg-surface pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus:ring-2 focus:ring-verified/20"
+            aria-label="Email address"
+            className="h-11 w-full rounded-xl border border-border bg-surface pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground/80 focus:outline-none focus:ring-2 focus:ring-verified/20"
           />
         </div>
         <button
           type="submit"
           disabled={state === "saving"}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-foreground px-4 text-sm font-semibold text-[var(--color-primary-foreground)] shadow-raised transition hover:bg-foreground/92 disabled:opacity-60"
+          className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl bg-foreground px-4 text-sm font-semibold text-[var(--color-primary-foreground)] shadow-raised transition hover:bg-foreground/92 disabled:opacity-60"
         >
           {state === "saving" ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-          Alert me
+          Email me new homes
         </button>
       </form>
     </div>
@@ -637,22 +673,27 @@ function ListingSpecStats({ listing }: { listing: Listing }) {
   );
 }
 
-function ListingCard({ listing, coverUrl }: { listing: Listing; coverUrl?: string }) {
+function ListingCard({ listing, coverUrl, example = false }: { listing: Listing; coverUrl?: string; example?: boolean }) {
   return (
     <Link
       to="/listings/$id"
       params={{ id: listing.id }}
       className="group flex flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-raised transition hover:border-foreground/15 hover:shadow-floating"
     >
+      {example ? (
+        <p className="bg-amber-100 px-4 py-2 text-[11px] font-bold uppercase tracking-wider text-amber-950">
+          Example only · not available to rent
+        </p>
+      ) : null}
       <div className="border-b border-border">
         <ListingCover paths={listing.photo_urls} alt={listing.title} coverUrl={coverUrl} />
       </div>
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-start justify-between gap-3">
           <h3 className="font-display text-base font-semibold tracking-tight text-foreground">
-            {listing.title}
+            {example ? listing.title.replace(/^\s*\[TEST LISTING[^\]]*\]\s*/i, "") : listing.title}
           </h3>
-          {listing.status === "under_offer" ? (
+          {example ? null : listing.status === "under_offer" ? (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-800">
               Under Offer
             </span>
@@ -685,7 +726,7 @@ function ListingCard({ listing, coverUrl }: { listing: Listing; coverUrl?: strin
             </p>
           </div>
           <span className="rounded-full border border-border bg-surface-muted px-3.5 py-2 text-xs font-medium text-foreground transition group-hover:bg-secondary">
-            View details
+            {example ? "View example" : "View details"}
           </span>
         </div>
       </div>

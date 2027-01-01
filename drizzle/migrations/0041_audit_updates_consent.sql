@@ -1,0 +1,2 @@
+ALTER TABLE public.compliance_audits ADD COLUMN IF NOT EXISTS updates_consent_at timestamptz;
+COMMENT ON COLUMN public.compliance_audits.updates_consent_at IS 'When the landlord ticked the separate, unticked-by-default box for occasional landlord updates. NULL = no consent.';
