@@ -515,6 +515,8 @@ export function LandlordMaintenanceTab({
       const next = override ?? status;
       if (override) setStatus(override);
       const isResolved = next === "resolved";
+      // A repair is resolved once: saving an already-resolved ticket again must not notify again.
+      const alreadyResolved = isResolved && selected.status === "resolved";
       const { error } = await supabase
         .from("maintenance_tickets")
         .update({
@@ -524,6 +526,7 @@ export function LandlordMaintenanceTab({
         } as never)
         .eq("id", selected.id);
       if (error) throw error;
+      if (alreadyResolved) return { notified: false };
       await emitNotification({
         data: {
           recipient_id: selected.tenant_id,
@@ -541,9 +544,12 @@ export function LandlordMaintenanceTab({
           link_path: `/tenant/tenancy?tab=maintenance`,
         },
       }).catch((err) => console.error("[notify]", err));
+      return { notified: true };
     },
-    onSuccess: () => {
-      toast.success("Ticket updated", { description: "Tenant has been notified." });
+    onSuccess: (result) => {
+      toast.success("Ticket updated", {
+        description: result?.notified ? "Tenant has been notified." : "Notes saved.",
+      });
       qc.invalidateQueries({ queryKey: ["landlord-maintenance-tickets", propertyId] });
     },
     onError: (e: unknown) =>

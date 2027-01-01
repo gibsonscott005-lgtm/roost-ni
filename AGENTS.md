@@ -42,3 +42,6 @@
 - The welcome email is requested from the signed-in layout as well as the sign-in page, sent before the profile is marked, and awaited before any full-page redirect, so a cut-off request cannot mark it sent without sending.
 - Browse prominence is decided by countRealPublishedHomes (src/lib/real-homes.ts) and isTestListing, not a setting, so home alerts lead while no real home is advertised and Browse returns by itself.
 - Compliance check questions, scoring and dated results live in src/lib/audit.ts; the server recomputes the score and builds the result email from the answers, so nothing free-text from the browser is stored as a score or emailed.
+- Record integrity is enforced in the database, not the screens: triggers pin who served a notice, system dates, tenant/landlord-only fields and once-only answers (request_is_client() separates browser callers from server code), and receipts are insert-only, so neither party can rewrite the other's record through the API.
+- profiles.phone is owner-only: signed-in users hold column-level read access that excludes it and read their own through get_my_phone(); a new profiles column needs its own column grant before the browser can read it.
+- A compliance check row is claimed with a one-off code whose hash sits in claim_token_hash; the row id alone never lets a visitor attach contact details.

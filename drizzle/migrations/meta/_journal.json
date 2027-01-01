@@ -295,6 +295,13 @@
       "when": 1798770527659,
       "tag": "0041_audit_updates_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798772512439,
+      "tag": "0042_security_hardening_records",
+      "breakpoints": true
     }
   ]
 }

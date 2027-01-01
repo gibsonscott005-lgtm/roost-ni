@@ -24,7 +24,11 @@ export const deleteAccount = createServerFn({ method: "POST" })
       .from("property_listings")
       .select("photo_urls")
       .eq("landlord_id", context.userId);
-    const photos = (listings ?? []).flatMap((l) => (l.photo_urls ?? []) as string[]);
+    // Only paths inside the caller's own folder: a listing row can name any path.
+    const ownPrefix = `${context.userId}/`;
+    const photos = (listings ?? [])
+      .flatMap((l) => (l.photo_urls ?? []) as string[])
+      .filter((p) => typeof p === "string" && p.startsWith(ownPrefix) && !p.includes(".."));
     if (photos.length) {
       const { error: pErr } = await supabaseAdmin.storage.from("listing-photos").remove(photos);
       if (pErr) throw pErr;

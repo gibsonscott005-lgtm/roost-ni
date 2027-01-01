@@ -73,6 +73,7 @@ function AuditPage() {
   const [answers, setAnswers] = useState<AuditAnswers>({});
   const [tenancyStart, setTenancyStart] = useState("");
   const [auditId, setAuditId] = useState<string | null>(null);
+  const [claimToken, setClaimToken] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [contactName, setContactName] = useState("");
   const [propertyCount, setPropertyCount] = useState("");
@@ -143,7 +144,10 @@ function AuditPage() {
         utm,
       },
     })
-      .then((r) => setAuditId(r.id))
+      .then((r) => {
+        setAuditId(r.id);
+        setClaimToken(r.claimToken);
+      })
       .catch(() => {});
   };
 
@@ -154,7 +158,7 @@ function AuditPage() {
     try {
       const r = await sendResult({
         data: {
-          ...(auditId ? { auditId } : {}),
+          ...(auditId && claimToken ? { auditId, claimToken } : {}),
           email: email.trim().toLowerCase(),
           ...(contactName.trim() ? { contactName: contactName.trim() } : {}),
           ...(propertyCount ? { propertyCount } : {}),

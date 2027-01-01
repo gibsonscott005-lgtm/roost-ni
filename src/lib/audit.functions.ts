@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { datedResult, scoreAudit, unansweredQuestions, validTenancyStart } from "@/lib/audit";
+import { hashToken, newToken } from "@/lib/tenancy-invite";
 
 const answersSchema = z.record(z.string().max(40), z.string().max(40));
 const utmSchema = z.record(z.string(), z.string().max(120)).optional();
@@ -39,8 +40,11 @@ export const recordAuditCompletion = createServerFn({ method: "POST" })
       { auth: { storage: undefined, persistSession: false, autoRefreshToken: false } },
     );
     const id = crypto.randomUUID();
+    // A private one-off code, returned only to this visitor; only its hash is stored.
+    const claimToken = newToken();
     const { error } = await supabase.from("compliance_audits").insert({
       id,
+      claim_token_hash: await hashToken(claimToken),
       email: data.email ? data.email.toLowerCase() : null,
       score: result.score,
       band: result.band,
@@ -49,11 +53,13 @@ export const recordAuditCompletion = createServerFn({ method: "POST" })
       utm: data.utm ?? {},
     });
     if (error) throw new Error(error.message);
-    return { id };
+    return { id, claimToken };
   });
 
 const emailSchema = z.object({
   auditId: z.string().uuid().optional(),
+  /** Proves this visitor completed that check; without it a new row is made instead. */
+  claimToken: z.string().regex(/^[0-9a-f]{64}$/).optional(),
   email: z.string().trim().email().max(200),
   contactName: z.string().trim().max(120).optional(),
   propertyCount: z.string().max(40).optional(),
@@ -87,11 +93,13 @@ export const emailAuditResult = createServerFn({ method: "POST" })
 
     // Attach to the row made on completion, but only while it has no address yet.
     let rowId: string | null = null;
-    if (data.auditId) {
+    if (data.auditId && data.claimToken) {
+      const claimHash = await hashToken(data.claimToken);
       const { data: updated } = await supabaseAdmin
         .from("compliance_audits")
         .update(details)
         .eq("id", data.auditId)
+        .eq("claim_token_hash", claimHash)
         .is("email", null)
         .select("id");
       rowId = updated?.[0]?.id ?? null;
@@ -101,6 +109,7 @@ export const emailAuditResult = createServerFn({ method: "POST" })
           .from("compliance_audits")
           .update(details)
           .eq("id", data.auditId)
+          .eq("claim_token_hash", claimHash)
           .eq("email", email)
           .select("id");
         rowId = own?.[0]?.id ?? null;

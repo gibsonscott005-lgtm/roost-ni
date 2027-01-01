@@ -14,6 +14,23 @@ export interface Profile {
   hear_about_us: string | null;
 }
 
+/**
+ * Reads the signed-in person's own profile. The phone number is readable only
+ * by its owner, through a dedicated database function, never from the table.
+ */
+async function loadOwnProfile(userId: string): Promise<Profile | null> {
+  const [{ data }, { data: phone }] = await Promise.all([
+    supabase
+      .from("profiles")
+      .select("id, full_name, account_type, hear_about_us")
+      .eq("id", userId)
+      .maybeSingle(),
+    supabase.rpc("get_my_phone"),
+  ]);
+  if (!data) return null;
+  return { ...(data as Omit<Profile, "phone">), phone: typeof phone === "string" ? phone : null };
+}
+
 export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
@@ -39,13 +56,9 @@ export function useAuth() {
         setProfile(null);
       } else {
         setTimeout(() => {
-          supabase
-            .from("profiles")
-            .select("id, full_name, phone, account_type, hear_about_us")
-            .eq("id", s.user.id)
-            .maybeSingle()
-            .then(({ data }) => {
-              const p = data as Profile | null;
+          loadOwnProfile(s.user.id)
+            .then((data) => {
+              const p = data;
               setProfile(p);
               if (p?.account_type === "admin" || isInternalEmail(s.user.email)) tagAsInternalUser();
             });
@@ -59,13 +72,9 @@ export function useAuth() {
       setUser(data.session?.user ?? null);
       if (data.session?.user) {
         identifyUser(data.session.user.id);
-        supabase
-          .from("profiles")
-          .select("id, full_name, phone, account_type, hear_about_us")
-          .eq("id", data.session.user.id)
-          .maybeSingle()
-          .then(({ data: p }) => {
-            const prof = p as Profile | null;
+        loadOwnProfile(data.session.user.id)
+          .then((p) => {
+            const prof = p;
             setProfile(prof);
             if (prof?.account_type === "admin" || isInternalEmail(data.session?.user?.email)) tagAsInternalUser();
             setLoading(false);

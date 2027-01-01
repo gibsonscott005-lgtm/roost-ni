@@ -132,6 +132,7 @@ export type Database = {
         Row: {
           answers: NonNullable<Json>
           band: string
+          claim_token_hash: string | null
           contact_name: string | null
           created_at: string
           email: string | null
@@ -146,6 +147,7 @@ export type Database = {
         Insert: {
           answers?: NonNullable<Json>
           band: string
+          claim_token_hash?: string | null
           contact_name?: string | null
           created_at?: string
           email?: string | null
@@ -159,6 +161,7 @@ export type Database = {
         Update: {
           answers?: NonNullable<Json>
           band?: string
+          claim_token_hash?: string | null
           contact_name?: string | null
           created_at?: string
           email?: string | null
@@ -1731,6 +1734,7 @@ export type Database = {
         Args: { p_at?: string; p_event: string; p_user: string }
         Returns: undefined
       }
+      get_my_phone: { Args: Record<PropertyKey, never>; Returns: string }
       is_admin_profile: { Args: { _uid: string }; Returns: boolean }
       legal_monitor_active: {
         Args: Record<PropertyKey, never>
@@ -1760,6 +1764,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      request_is_client: { Args: Record<PropertyKey, never>; Returns: boolean }
     }
     Enums: {
       account_type: "tenant" | "landlord" | "admin"
